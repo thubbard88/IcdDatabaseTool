@@ -23,6 +23,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { blockHeaders } from './blockCpp.mjs';
+import { chartCpp } from './chartCpp.mjs';
+import { logicBlocks } from './logicBlockCpp.mjs';
 
 export const STANDARDS = ['c++17', 'c++20'];
 export const FLAGS = ['-Wall', '-Wextra', '-Werror', '-pedantic'];
@@ -52,6 +54,8 @@ const SHOWN_LINES = 15;
  */
 export const GENERATORS = [
   blockHeaders,
+  chartCpp,
+  logicBlocks,
 ];
 
 export class UsageError extends Error {}

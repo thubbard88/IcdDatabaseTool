@@ -2,7 +2,7 @@
 
 Design for issue #445. This page says exactly what a chart does, as a numbered list of rules. The interpreter in `src/core/blocks/chart/step.ts` is the reference: the generated code (#446) has to do the same, step for step. Each rule has a test with its number in `test/blocks/chart/rules.test.ts`.
 
-Charts are stored, and Checks says their faults. They are not drawn (#447) and not generated (#446) yet. Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
+Charts are stored, and Checks says their faults. They are not drawn yet (#447). Their C++ is made by `src/core/blocks/generate/chart.ts` (#446). No command writes it to files yet (#435). Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
 
 ## 1. Words
 
@@ -236,8 +236,22 @@ Parallel states, history junctions, connective junctions, events, graphical func
 
 | Open | Why, and who |
 |---|---|
-| `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) can add it |
+| `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) compare the state with that of the interpreter instead |
 
 ## 11. Traces
 
 `test/fixtures/blocks/traces/chart` has each chart as `<chart>.chart.json`, and for it files `<chart>.<case>.trace` with the values at each step and what has to come out. They were worked out by hand from the rules. `inner` and `inner-times` are about inner transitions, `enumeration` is about R30, and `wide` about whole numbers of 64 bits. A value of an enumeration is its number, and its type is the one below it. `test/blocks/trace.ts` reads them. The tests of the generated code (#446) use the same files.
+
+## 12. The C++ (#446)
+
+A chart block gives its block header and one `.cpp` file. The class has `enum class State` with one value for each leaf state, `state()`, and `stateFault()`, which is true once the memory held a state that the chart does not have.
+
+- **One state is one `case`**, and each transition is one `if` in one function of its source. A case calls the functions of its states from the outermost to the leaf. So a transition of an outer state is in one place, and not copied into each substate. A comment has the ID, the names and the condition as typed.
+- **Times are counts of steps**, worked out from the step time of the block. A count stops at the number that the condition asks for.
+- **Numbers are those that are held** (R23), and not the typed text.
+- **Out ports are kept in the class** and written at every step, so `init()` brings back their first values.
+- A chart with a fault that is an error (section 8) is not generated.
+- The file refuses `-ffast-math`. A chart has no arithmetic, so no joined multiplication and addition can change it.
+- A condition that is always true or always false is allowed (`x == x` for a whole number). The warnings of GCC and clang about it are switched off in the file.
+
+`test/cpp/cases/chart-traces` runs the traces through this C++. `test/blocks/generate/chart.test.ts` runs random charts against the interpreter.

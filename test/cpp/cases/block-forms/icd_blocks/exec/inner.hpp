@@ -10,7 +10,6 @@ class Block final {
     const double& value;  // ft
   };
   struct Out {
-    bool& high;
   };
 
  public:

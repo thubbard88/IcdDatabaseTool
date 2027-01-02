@@ -641,7 +641,7 @@ For a root `exec` with the blocks `nav_filter` (code) and `monitor` (logic), in 
 | `BUILD.bazel` | always new, can be left out | see [Bazel](#bazel) |
 | `generated.json` | always new | the list of files |
 
-Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) A type cannot be named `std`, `icd_blocks`, `icd_detail` or `types`. No name can be a macro of the C library, such as `OVERFLOW`, as `<array>` alone can bring those in. Generated code names other blocks in full, from `::icd_blocks` on.
+Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) Nor can a block be `aux`, `con`, `prn`, `nul`, `com1` to `com9` or `lpt1` to `lpt9`, in any case: Windows can make no file with such a name, and files are named after the blocks. A type cannot be named `std`, `icd_blocks`, `icd_detail` or `types`. No name can be a macro of the C library, such as `OVERFLOW`, as `<array>` alone can bring those in. Generated code names other blocks in full, from `::icd_blocks` on.
 
 File names of requirements: each character other than `A-Z a-z 0-9 _ -` becomes `_`. When the name was changed, or differs from another only by case, `_` and the first 6 hex digits of its SHA-256 follow.
 
@@ -659,13 +659,15 @@ class Block {
   struct Out { types::NavState& nav_state; };
  public:
   Block() = delete;
-  /** Hand code defines this. */
+  /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
   static void step(const In& in, const Out& out, Ports_1a2b3c4d);
 };
 }
 ```
 
 Hand code: `void icd_blocks::exec::nav_filter::Block::step(const In& in, const Out& out, Ports_1a2b3c4d) { … }`.
+
+A function block keeps nothing between steps: that is what makes it a function. What has to be kept is a class block. So it has no `init`.
 
 A **class** block:
 
@@ -743,10 +745,13 @@ Every parent is `class Block final`:
 - **An out port that a block does not write in a step keeps its value.** Signals are variables that stay, and hand code may rely on it. The harness does the same.
 - **`step` of hand code does not throw.** If it does, the program is in no defined state until `init()`. The generated code does not catch.
 - `step(...)`: **one** function, at the rate of the parent. Calls in the resolved order. A block with ratio n is called when its counter is 0. The counter begins at `startStep - 1`, is set to n when the block is called, and goes down by 1 at every step. (Compiled and run: ratio 2, start step 2.) Not one function for each rate: these could be called in a wrong order, and there is one fixed order.
+- Before each call stands a comment with the number of the block on the diagram, and with a ratio above 1 how often it runs: `// 2 guidance: every 2 steps, first at step 2`. So a review can hold the file against the diagram.
 - `struct Last`: one variable, with the signal name, for each signal with a `delayed` receiver, copied at the end of **every** step of the parent, also when the producer did not run. `struct Counters`: one for each block with a ratio above 1. Each group is a struct of its own, so that a signal called `last_pitch` or a block called `signals` meets no name of ours.
 - An optional in port without a line gets a constant with its `initial`.
+- A port of a parent inside another that only hands on what comes into it, without a delay on the way, gets no member in `Out`, as a port with `passesOn`.
+- A value goes through at most one delay on its way through one parent. More is refused with a sentence, as is a parent that would need two variables with one name. Two parents inside that each give out the same signal as it was at their own last step give two values, also at one rate.
 
-The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. An in port that is not optional has no first value, so its member starts as `T{}`, also for an enumeration without the number 0. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
+The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. An in port that is not optional has no first value, so its member starts as `T{}`, also for an enumeration without the number 0. A member of `Outputs` starts with the first value of its signal. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
 
 No `new`, `malloc`, `throw`, `std::function`, recursion or global variables.
 
@@ -771,6 +776,7 @@ Each file starts with a banner as the bus headers have: the name of the project,
   "formatVersion": 1,
   "workbench": "0.0.31",
   "source": "baseline …, revision …, checksum …",
+  "roots": ["ICD-BLK-123456"],
   "files": [{ "path": "icd_blocks/exec.hpp", "sha256": "…" }],
   "once": ["icd_blocks_cases/exec/nav_filter/LLR-1.hpp"],
   "leftOut": [{ "block": "ICD-BLK-123456", "reason": "…" }]
@@ -785,7 +791,10 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 
-- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with one new code for "not the same".
+- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
+- A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
+- A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
+- `generated.json` holds the IDs of the root blocks. A folder whose root blocks are all unknown to the project is refused: it is that of another project.
 - Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. Files under `once` are never written again and never deleted.
 - A folder with other files and no `generated.json` is refused without `--into-existing`. With it, a file that is there and would be written is still refused, and named.
 - A link inside `--out` that leads out of it is not followed.
@@ -919,6 +928,8 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 | `checks/logic.ts` | `logic`: the faults of `logicFaults` | #448 |
 | `checks/blockCalls.ts` | `block-call` (not for a root port without a line); a circle of calls is a warning | #451 |
 | `checks/blockSignals.ts` | `block-signal`; a received signal that no block reads is a warning | #452 |
+
+`checks/blocks.ts` also has `block-code`: what only the generator of the calling code can tell, such as two values of one signal or two names that meet in `Parts`. It asks the generator. A generator that refuses a block with no error means that no file of that program is written.
 
 **One cause gives one finding.** `chartFaults` and `logicFaults` give all that keeps a block from running. The rules `chart` and `logic` leave out what a rule of #432 says for every kind of block: a block with nothing in it (`block-empty`), names of ports (`block-name`, but for the words of the conditions), a port without a type, or with one that is gone or wrong, and a first value (`block-type`) an enumeration that is wrong itself, also in an element (`block-type`), a port that is there twice (`block-name`), and no rate because the one that is set is wrong, because a block around it has none for another block inside, or because the block is in no program (`block-rate`, `block-parent`).
 

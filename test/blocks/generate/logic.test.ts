@@ -1,0 +1,64 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Definition } from '../../../src/core/blocks/logic/definition';
+import { ELEMENTS, type ElementOptions } from '../../../src/core/blocks/logic/elements';
+import type { Value } from '../../../src/core/blocks/logic/types';
+import { build, typeOf } from '../logic/build';
+import { readLogicTrace } from '../logic/logicTrace';
+import { differences, there } from './logicCompile';
+import { evaluate, programOf, traceItems } from './logicModels';
+import { kindsOf, randomInputs, randomLogic, wrongWith } from './logicRandom';
+
+/**
+ * The code of whole logic diagrams gives, step for step, what the traces and the evaluator give. One program holds all
+ * diagrams. logicCompile.ts says how it is built.
+ */
+
+const traceOf = (name: string) => readLogicTrace(readFileSync(join(import.meta.dirname, '../../fixtures/blocks/traces/logic', `${name.replaceAll('_', '-')}.trace`), 'utf8'));
+const RANDOM = 500, STEPS = 200;
+
+describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
+  it('gives every trace, and again after init()', { timeout: 600_000 }, async () => {
+    const items = traceItems((name) => traceOf(name).dt);
+    const { files, made } = programOf(items, () => items.map((x) => {
+      const rows = traceOf(x.name).rows.map((r) => ({ in: r.inputs as Record<string, Value>, out: r.outputs as Record<string, Value> }));
+      return { rows, restart: Math.ceil(rows.length / 2) };
+    }));
+    expect(await differences(files, made)).toEqual([]);
+  });
+
+  // 1 + 2^-27 times 1 - 2^-27 is 1 - 2^-54, which rounds to 1, and 1 - 1 is 0. A processor that does both in one operation
+  // gets -2^-54 instead. GCC does that on ARM, and -ffp-contract=off is not passed here.
+  it('keeps a product and a difference apart', { timeout: 600_000 }, async () => {
+    const logic = build({ a: 'float64', one: 'float64' }, {
+      product: [{ kind: 'multiply', value: ['0.999999992549419403076171875'] }, 'a'], rest: [{ kind: 'subtract' }, 'product', 'one'],
+      zero: [{ kind: 'constant', type: typeOf('float64'), value: ['0'] }], none: [{ kind: 'compare', op: '==' }, 'rest', 'zero'],
+    }, { y: ['boolean', 'none'] });
+    const rows = [{ in: { a: 1 + 2 ** -27, one: 1 }, out: { y: true } }];
+    const { files, made } = programOf([{ name: 'fused', logic, dt: 1 }], () => [{ rows, restart: 0 }]);
+    expect(await differences(files, made)).toEqual([]);
+  });
+
+  // One line with so many values crashes clang.
+  it('takes the longest vector at every element that gathers one', { timeout: 600_000 }, async () => {
+    const places = 65_535;
+    const gathering = (ELEMENTS as readonly Definition<ElementOptions>[]).filter((d) => d.gathers);
+    const logic = build({ v: `boolean[${places}]` }, Object.fromEntries(gathering.map((d, i) => [`e${i}`, [{ kind: d.kind, inputs: 1 } as ElementOptions, 'v']])),
+      Object.fromEntries(gathering.map((_, i) => [`y${i}`, ['boolean', `e${i}`]])));
+    const inputs = [(i: number) => i % 7 === 0, () => true, () => false, (i: number) => i === places - 1].map((f) => ({ v: Array.from({ length: places }, (_, i) => f(i)) }));
+    const { files, made } = programOf([{ name: 'wide', logic, dt: 1 }], (p) => [{ rows: evaluate(p, 1, inputs), restart: 0 }]);
+    expect(await differences(files, made)).toEqual([]);
+  });
+
+  it(`gives what the evaluator gives, for ${RANDOM} random diagrams with ${STEPS} steps`, { timeout: 1_200_000 }, async () => {
+    const diagrams = Array.from({ length: RANDOM }, (_, i) => randomLogic(i + 1));
+    expect(diagrams.flatMap((d, i) => wrongWith(d).map((w) => `seed ${i + 1}: ${w}`))).toEqual([]);
+    // Every element is in them.
+    expect([...new Set(diagrams.flatMap(kindsOf))].sort()).toEqual(ELEMENTS.map((e) => e.kind).sort());
+    const items = diagrams.map(({ logic, dt }, i) => ({ name: `seed${i + 1}`, logic, dt }));
+    const { files, made } = programOf(items, (p) => items.map((x, i) => ({ rows: evaluate(p, i + 1, randomInputs(x.logic, STEPS, i + 1)), restart: i % 2 ? 0 : 60 })));
+    expect(await differences(files, made)).toEqual([]);
+  });
+});

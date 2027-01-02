@@ -1,4 +1,6 @@
 import type { Project } from '../../../src/core/model/types';
+import { blockFiles } from '../../../src/core/blocks/generate/files';
+import { glueOf } from '../../../src/core/blocks/generate/glue';
 import { headerOf } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
 import { blockPath } from '../../../src/core/blocks/find';
@@ -12,16 +14,17 @@ import { block, blockId, enumeration, in_, of, opaque, out, portId, program, sig
 
 const SOURCE = 'working copy on baseline B1';
 
-/** types.hpp, and the header and calls.hpp of each of these blocks, by path. Throws when one is left out. */
-export function filesFor(p: Project, roots: string[], ids: string[]): Record<string, string> {
+/** types.hpp, and the header and calls.hpp of each of these blocks, by path. With `calling`, a parent gets its calling code too. Throws when one is left out. */
+export function filesFor(p: Project, roots: string[], ids: string[], calling = false): Record<string, string> {
   const types = typesHeader(p, roots, SOURCE);
   if (types.leftOut.length) throw new Error(types.leftOut.map((x) => x.reason).join('\n'));
   const files: Record<string, string> = { 'icd_blocks/types.hpp': types.text };
   for (const id of ids) {
-    const made = headerOf(p, id, SOURCE);
+    const made = calling && p.blocks!.find((b) => b.id === id)!.kind === 'parent' ? glueOf(p, id, SOURCE) : headerOf(p, id, SOURCE);
     if ('leftOut' in made) throw new Error(made.leftOut);
     const path = `icd_blocks/${blockPath(p, id).join('/')}`;
-    files[`${path}.hpp`] = made.text;
+    files[`${path}.hpp`] = 'header' in made ? made.header : made.text;
+    if ('code' in made && 'header' in made) files[`${path}.cpp`] = made.code;
     if (made.calls) files[`${path}/calls.hpp`] = made.calls;
   }
   return files;
@@ -116,6 +119,56 @@ export function refusedProgram(): Project {
   return program([block(1, 'exec', 'parent', [in_('pitch', of('double')), in_('flags', of('uint8', { length: 4 }))]), nav, alt, uses], types);
 }
 
+/**
+ * The program of the case block-calls: six blocks on two levels and at two rates and more. A class block that hands a value
+ * on and provides a call, a parent at half the rate, which starts at step 2, with a function block that calls across it and
+ * a chart whose answer comes back one step later, a logic block behind the parent and a monitor at a quarter of the rate.
+ */
+export function callingProgram(): Project {
+  const [int, read] = [() => of('int32'), signature([['offset', of('int32'), 'in']], of('int32'))];
+  const root = block(1, 'exec', 'parent', [in_('altitude', int()), out('alarm', of('bool'), { from: portId(8, 3), rateChange: true }), out('active', of('bool'), { from: portId(7, 2) })], { rateHz: 100 });
+  const filter = block(2, 'filter', 'code', [
+    in_('altitude', int(), { from: portId(1, 1) }),
+    out('smooth', int()),
+    out('raw', int(), { passesOn: portId(2, 1) }),
+    in_('read_clock', undefined, { call: read }),
+  ], { parent: blockId(1), source: { form: 'class' } });
+  const guidance = block(3, 'guidance', 'parent', [
+    in_('value', int(), { from: portId(2, 2), rateChange: true }),
+    out('command', int(), { from: portId(5, 2) }),
+    out('read_clock', undefined, { call: read, calls: portId(2, 4) }),
+  ], { parent: blockId(1), rateHz: 50, startStep: 2 });
+  const law = block(4, 'law', 'code', [
+    in_('value', int(), { from: portId(3, 1) }),
+    in_('previous', int(), { from: portId(5, 2), delayed: true }),
+    out('wanted', int()),
+    out('read_clock', undefined, { call: read, calls: portId(3, 3) }),
+  ], { parent: blockId(3), source: { form: 'function' } });
+  const limit = block(5, 'limit', 'chart', [in_('wanted', int(), { from: portId(4, 3) }), out('limited', int(), { initial: '7' })], { parent: blockId(3) });
+  const modes = block(7, 'modes', 'logic', [in_('command', int(), { from: portId(3, 2), rateChange: true }), out('high', of('bool'), { initial: 'true' })], { parent: blockId(1) });
+  const monitor = block(8, 'monitor', 'code', [
+    in_('raw', int(), { from: portId(2, 3), rateChange: true }),
+    in_('high', of('bool'), { from: portId(7, 2), rateChange: true }),
+    out('alarm', of('bool')),
+  ], { parent: blockId(1), rateHz: 25, startStep: 3, source: { form: 'function' } });
+  const [low, high] = [`${blockId(5)}-S100001`, `${blockId(5)}-S100002`];
+  limit.chart = {
+    start: low,
+    states: [
+      { id: low, name: 'Low', entry: [{ id: `${low}-A100001`, port: portId(5, 2), value: '100' }] },
+      { id: high, name: 'High', entry: [{ id: `${high}-A100001`, port: portId(5, 2), value: '150' }] },
+    ],
+    transitions: [
+      { id: `${blockId(5)}-T100001`, from: low, to: high, condition: 'wanted > 150', order: 1 },
+      { id: `${blockId(5)}-T100002`, from: high, to: low, condition: 'wanted <= 150', order: 1 },
+    ],
+  };
+  const over = `${blockId(7)}-E100001`;
+  modes.logic = { elements: [{ id: over, name: 'over', kind: 'compare', from: { 1: portId(7, 1) }, op: '>', value: ['120'], type: { base: 'int32' } }] };
+  modes.ports[1].from = over;
+  return program([root, filter, guidance, law, limit, modes, monitor]);
+}
+
 /** The header of the existing types of `refusedProgram`. With a DRIFTED_ macro it no longer fits what is recorded. */
 const DRIFTING = `// Written by test/blocks/generate/cppModels.ts: a header of hand-written types that can drift from the record.
 #pragma once
@@ -149,6 +202,8 @@ export function filesOf(name: string): Record<string, string> | undefined {
   if (name === 'cases/block-function') return built(functionProgram(), [1, 2, 3].map(blockId));
   if (name === 'cases/block-class') return built(classProgram(), [1, 2, 3, 4].map(blockId));
   if (name === 'cases/block-forms') return built(formsProgram(), [...Object.values(BLOCK), blockId(1)]);
+  // All that `blocks generate` would write, but for the list and BUILD.bazel: the case has a BUILD.bazel of its own.
+  if (name === 'cases/block-calls') return Object.fromEntries(blockFiles(callingProgram(), { source: SOURCE, bazel: false }).files.map((f) => [f.path, f.text]));
   if (name.startsWith('mustNotCompile/block-')) return { ...built(refusedProgram(), [2, 3, 4].map(blockId)), 'types/nav.hpp': DRIFTING };
   return undefined;
 }

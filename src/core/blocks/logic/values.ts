@@ -100,7 +100,7 @@ export function shown({ base }: Pick<DataType, 'base'>, texts: readonly string[]
 
 /**
  * What a comparison gives when one of its values, or both, is a NaN. Decided on 2027-01-01, for the time being: as in C++,
- * != is true and every other comparison is false. Only here. Another answer also needs a change in the C++ of elements/compare.ts.
+ * != is true and every other comparison is false. Only here. Another answer also needs a change in compareCpp in cpp.ts.
  */
 export const compareNan = (op: Comparison): boolean => op === '!=';
 
