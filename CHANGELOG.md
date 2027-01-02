@@ -3,6 +3,8 @@
 ## Not released yet
 
 - **`icd-workbench blocks generate` writes the C++ of the software blocks,** and with `--check` fails a build when the code in your repository is not that of the design. Checks also says when the calling code of a parent block cannot be written (#435).
+- **Requirements of blocks can be seen and changed.** In a project with blocks, **Requirements** has a second table of them, with what is missing against your requirement files, and says which files are read and how. A block shows its requirements, and you can add, take away and hand over them there (#443).
+- **Checks warns of two blocks that own IDs which differ only in upper and lower case,** such as `LLR-1` and `llr-1` (#443).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. There is no screen for them yet. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).

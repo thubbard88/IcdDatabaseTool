@@ -122,7 +122,7 @@ describe('the screen Blocks', () => {
     expect(value('Start step')).toBe('not set, so 1');
     expect(value('Source file')).toBe('src/nav/nav_filter.cpp');
     expect(value('Bazel label')).toBe('//src/nav:nav_filter');
-    expect(value('Low-level requirements')).toBe('LLR-1 · Filter the altitude');
+    expect(properties().getByRole('list', { name: 'Low-level requirements that it owns' }).textContent).toMatch(/^LLR-1 · Filter the altitude/);
     expect(name('nav_filter').getAttribute('aria-current')).toBe('true');
     expect(screen.getByRole('group', { name: 'Place in the workbench' }).textContent).toMatch(/Blocks.*exec.*nav_filter/);
   });
