@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Checks looks at the requirements of blocks:** a low-level requirement that two blocks own is an error, and a block without the requirements that it needs is a warning (#443).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
