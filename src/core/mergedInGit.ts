@@ -84,7 +84,9 @@ function putTogether(base: Project, ours: Project, theirs: Project, choose: Reco
   const both = made(own).length > 0 && (made(other).length > 0 || !same(was.committed, other.committed));
   if (!both) {
     const { merged, conflicts, asks, notes, both: edited } = shownTogether(base, ours, theirs, choose);
-    return { project: finished(merged, base, ours, theirs), conflicts, unfit: asks.map(open), notes: [...notes, ...edited] };
+    // A save would write our commits anew where theirs has something that they lead to. Here they stay, so that is for the way below.
+    const has = new Map(kept(merged).history.map((r) => [identityOf(r), r]));
+    if (made(own).every((r) => same(has.get(identityOf(r)), r))) return { project: finished(merged, base, ours, theirs), conflicts, unfit: asks.map(open), notes: [...notes, ...edited] };
   }
   const [mine, disk] = [own, other].map((p) => opened({ ...p, history: was.history }));
   const first = shownTogether(base, mine, disk, choose);

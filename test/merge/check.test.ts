@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { commitChanges, pendingChanges } from '../../src/core/changes';
 import { historyProblems } from '../../src/core/commits';
 import { changeId } from '../../src/core/diff';
+import { editRecords } from '../../src/core/editRecords';
+import type { InstanceDesign } from '../../src/core/instances/types';
 import type { Project } from '../../src/core/model/types';
 import { designOf } from '../../src/core/stored/migrate';
 import { named, stored } from '../../src/core/stored/names';
@@ -157,6 +159,20 @@ describe('a merge of data with commits', () => {
     expect([p.baseline, p.baselineLabel]).toEqual([last, `Baseline ${last} + working copy`]);
     c.git('add', '-A'); c.git('commit', '-qm', 'merged');
     expect(await merge(c.icd, '--check')).toMatchObject({ code: 0, differs: [], neither: [] });
+  });
+
+  it('keeps our commit as it was made where theirs released what it removed', async () => {
+    const c = await clone(fresh());
+    const on = (change: (d: InstanceDesign) => InstanceDesign['definitions']): Edit => (p) => editRecords(p, (d) => ({ design: { ...d, definitions: change(d) }, problems: [], notes: [] })).project;
+    const id = 'ICD-DEF-0142';
+    const frees = on((d) => d.definitions.map((x) => (x.id === id ? { ...x, revisions: x.revisions.map((r) => ({ ...r, state: 'released' as const, releasedBy: 'Ann', releasedAt: '2026-02-02T08:00:00.000Z' })) } : x)));
+    await c.branches(frees, commits('Ben', on((d) => d.definitions.filter((x) => x.id !== id))), 'merge', '-q', '--no-commit', '--no-ff', 'ann');
+    const sealed = Object.entries(c.files()).filter(([n]) => n.startsWith('history/'));
+    const r = await merge(c.icd);
+    expect(r, JSON.stringify(r)).toMatchObject({ code: 20, questions: [] });
+    const now = await merge(c.icd, ...r.unfit.flatMap((u: { key: string }) => ['--accept', u.key]));
+    expect(now, JSON.stringify(now)).toMatchObject({ code: 0 });
+    for (const [n, t] of sealed) expect(c.files()[n]).toBe(t);
   });
 
   it('says by whom and when each record was changed, as the two versions have it', async () => {
