@@ -23,9 +23,8 @@ const ON_NO_FORM = [
   'LRUs that make the value themselves',
   'ID of the supplier', 'Read on', 'Rows taken in', 'SHA-256 of the file', 'Sheets of the supplier',
   // Blocks of software: stored, and not on a screen yet (#428). A name goes from here when a form has it.
-  'Bazel label', 'Call', 'Calls', 'Chart', 'Edge', 'Elements', 'Full C++ name', 'Gives back', 'Header file', 'Initial value', 'LRUs that run it', 'Line from', 'May have no line', 'Members', 'Name of the class', 'Number of in ports', 'On entry', 'On exit',
-  'Outer state', 'Parameters', 'Passes on', 'Rate change', 'Reads the value of the last step', 'Start step', 'Starts in', 'States', 'Stored as', 'Transitions', 'Type of the value', 'Unit it was written in', 'Units the numbers were written in',
-  'Value before the first step', 'When both are true', 'While in it', 'Written as',
+  'Call', 'Chart', 'Edge', 'Full C++ name', 'Gives back', 'Header file', 'Initial value', 'LRUs that run it', 'Members', 'Name of the class', 'Number of in ports', 'On entry', 'On exit', 'Outer state', 'Starts in', 'Stored as',
+  'Type of the value', 'Unit it was written in', 'Units the numbers were written in', 'When both are true', 'While in it', 'Written as',
 ];
 
 it('calls a field what the form calls it that it is edited in, or the sheet where there is no form', () => {
