@@ -288,6 +288,31 @@ describe('the face of an element', () => {
   });
 });
 
+describe('a damaged or very large diagram', () => {
+  it('is drawn with an ID that is there twice, without a word of the program itself', () => {
+    const made = empty();
+    const not = done(addElement(made.p, made.block, 'NOT'));
+    const p = done(joinLogic(not.p, made.block, made.ports.reset, { element: not.id, at: 1 })).p;
+    const twice = { ...p, blocks: p.blocks!.map((b) => (b.id === made.block ? { ...b, logic: { elements: [...b.logic!.elements, ...b.logic!.elements] } } : b)) } as Project;
+    const said = vi.spyOn(console, 'error');
+    open(twice, made.block, not.id);
+    press('List');
+    expect(said).not.toHaveBeenCalled();
+    expect(main().getAllByText(/Two elements have the ID/).length).toBeGreaterThan(0);
+  });
+
+  it('says so when a gate has more ports than are drawn, and gives an unknown element no unit', () => {
+    const made = empty();
+    const gate = done(addElement(made.p, made.block, 'AND'));
+    open(gate.p, made.block, gate.id);
+    expect(main().queryByText(/cannot show all/)).toBeNull();
+    commit('Number of ports', '70');
+    expect(main().getByText('The diagram cannot show all ports and lines. The list has all of them.')).toBeTruthy();
+    const later = { ...made.p, blocks: made.p.blocks!.map((b) => (b.id === made.block ? { ...b, logic: { elements: [{ id: `${b.id}-E1`, kind: 'later', value: ['5'], type: { base: 'double', unit: 'ft' } }] } } : b)) } as unknown as Project;
+    expect(drawLogic(later, blockById(later, made.block)!, { types: true }).elements[0].face).toBe('later');
+  });
+});
+
 describe('what is typed while something else changes', () => {
   const limited = () => {
     const made = empty();

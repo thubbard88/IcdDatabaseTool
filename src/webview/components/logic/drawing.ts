@@ -52,7 +52,7 @@ export interface LogicDrawing {
   dots: Drawing['dots'];
   bounds: Drawing['bounds'];
   arrangement: Arrangement;
-  /** Not all lines are drawn. The list has all of them. */
+  /** Not all lines, or not all ports of an element, are drawn. The list has all of them. */
   partly: boolean;
 }
 
@@ -72,7 +72,7 @@ export function faceWith(p: Project, blockId: string, elementId: string): string
   const held = element as { type?: DataType; value?: unknown; tolerance?: unknown; start?: unknown };
   const face = faceOf(element);
   const unit = (held.value ?? held.tolerance ?? held.start) !== undefined ? held.type?.unit?.trim() : undefined;
-  return unit && face !== elementName(element) ? `${face} ${unit}` : face;
+  return unit && definitionOf(element) && face !== elementName(element) ? `${face} ${unit}` : face;
 }
 
 export function drawLogic(p: Project, block: SoftwareBlock, { types, values }: Show, moved?: Record<string, { x: number; y: number }>, previous?: Arrangement): LogicDrawing {
@@ -168,7 +168,7 @@ export function drawLogic(p: Project, block: SoftwareBlock, { types, values }: S
   const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), list[0] ?? 0);
   const [x, y] = [least(xs) - EDGE, least(ys) - EDGE];
   return {
-    elements: drawn, edges, lines, dots: at.trunks.flatMap((t) => t.dots), arrangement: at, partly: at.leftOut.length > 0 || lines.length < logic.lines.length,
+    elements: drawn, edges, lines, dots: at.trunks.flatMap((t) => t.dots), arrangement: at, partly: at.leftOut.length > 0 || lines.length < logic.lines.length || elements.some((e) => (portCount(e) ?? 0) > MOST_DRAWN),
     bounds: { x, y, w: most(xs) + EDGE - x, h: most(ys) + EDGE - y },
   };
 }

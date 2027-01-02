@@ -32,8 +32,9 @@ export function LogicLists({ block, names, faults, item, values, onSelect }: {
             <table className="t" aria-label={`Elements of ${block.name}`}>
               <thead><tr><th scope="col">Name</th><th scope="col">Element</th><th scope="col">Shows</th><th scope="col">Comes from</th><th scope="col">Gives</th>{values && <th scope="col">Value</th>}<th scope="col">Errors</th></tr></thead>
               <tbody>
-                {elementsOf(block).map((e) => (
-                  <tr key={e.id} className={e.id === item ? 'selected' : undefined}>
+                {/* Damaged data can have an ID twice. */}
+                {elementsOf(block).map((e, i) => (
+                  <tr key={i} className={e.id === item ? 'selected' : undefined}>
                     <th scope="row">{pick(e.id)}</th>
                     <td>{elementName(e)}</td>
                     <td>{faceWith(project, block.id, e.id)}</td>
@@ -54,8 +55,8 @@ export function LogicLists({ block, names, faults, item, values, onSelect }: {
             <table className="t" aria-label={`Ports of ${block.name}`}>
               <thead><tr><th scope="col">Name</th><th scope="col">Direction</th><th scope="col">Type</th><th scope="col">Comes from</th><th scope="col">Errors</th></tr></thead>
               <tbody>
-                {ports.map((x) => (
-                  <tr key={x.id} className={x.id === item ? 'selected' : undefined}>
+                {ports.map((x, i) => (
+                  <tr key={i} className={x.id === item ? 'selected' : undefined}>
                     <th scope="row">{pick(x.id)}</th>
                     <td>{x.direction === 'in' ? 'in port' : 'out port'}</td>
                     <td>{shapeWords(project, logic[x.direction === 'in' ? 'inputs' : 'outputs'].find((y) => y.id === x.id)?.type)}</td>

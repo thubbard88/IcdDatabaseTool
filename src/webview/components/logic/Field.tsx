@@ -39,7 +39,7 @@ export function Choice({ label, value, options, onDo, name }: { label: string; v
   const [why, setWhy] = useState<string>();
   return (
     <div className="bk-field">
-      <label><span>{label}</span><select name={name} value={value} onChange={(e) => setWhy(onDo(e.target.value))}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
+      <label><span>{label}</span><select name={name} value={value} onChange={(e) => setWhy(onDo(e.target.value))}>{options.map(([v, text], i) => <option key={i} value={v}>{text}</option>)}</select></label>
       {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
     </div>
   );

@@ -78,7 +78,8 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
   ];
   // Damaged data can have an ID twice.
   const seen = new Set<string>();
-  const boxKeys = elements.map((b, i) => { const key = seen.has(b.id) ? `${b.id} ${i}` : b.id; seen.add(b.id); return key; });
+  const once = (x: { id: string }, i: number) => { const key = seen.has(x.id) ? `${x.id} ${i}` : x.id; seen.add(x.id); return key; };
+  const [boxKeys, lineKeys] = [elements.map(once), lines.map(once)];
   const chosen = keys.find((k) => k.slice(k.indexOf(' ') + 1) === item);
   return (
     <Canvas
@@ -88,14 +89,14 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
       {({ tab, focused }) => (
         <g>
           <ArrowHeads id={arrow} />
-          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} finding={marks.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
-          {lines.map((l) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={l.id} id={l.id} name={name} selected={l.id === item} />; })}
+          {lines.map((l, i) => <Line key={lineKeys[i]} line={l} arrow={arrow} finding={marks.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
+          {lines.map((l, i) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={lineKeys[i]} id={l.id} name={name} selected={l.id === item} />; })}
           {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
           {elements.map((b, i) => <Box key={boxKeys[i]} box={b} selected={b.id === item} tab={tab === `element ${b.id}`} item={item} finding={faults.get(b.id)} />)}
           {edges.map((e) => <EdgePort key={e.id} port={e} label={faults.has(e.id) ? `${e.label}. ${faults.get(e.id)}` : e.label} selected={e.id === item} tab={tab === `port ${e.id}`} />)}
-          {edges.filter((e) => faults.has(e.id) && !marks.has(e.id)).map((e) => <text key={e.id} className="bk-finding error" x={e.out ? e.x : e.x - PORT_WIDTH} y={e.y + PORT_HEIGHT + 6}>! Error</text>)}
-          {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${l.id} ${box.text}`} id={l.id} box={box} />))}
-          {lines.map((l) => { const { name } = placed.get(l.id)!; return name && (l.id === item || focused === `line ${l.id}`) && <LineName key={l.id} id={l.id} name={name} />; })}
+          {edges.filter((e) => faults.has(e.id) && !marks.has(e.id)).map((e) => <text key={e.id} className="bk-finding error" x={e.out ? e.x : e.x - PORT_WIDTH} y={e.y + PORT_HEIGHT + 10}>! Error</text>)}
+          {lines.flatMap((l, i) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${lineKeys[i]} ${box.text}`} id={l.id} box={box} />))}
+          {lines.map((l, i) => { const { name } = placed.get(l.id)!; return name && (l.id === item || focused === `line ${l.id}`) && <LineName key={lineKeys[i]} id={l.id} name={name} />; })}
         </g>
       )}
     </Canvas>

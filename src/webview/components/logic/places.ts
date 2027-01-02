@@ -1,7 +1,7 @@
 import { setPlaces } from '../../../core/blocks/edit';
 import { blockById } from '../../../core/blocks/find';
 import type { Project } from '../../../core/model/types';
-import { drawLogic, placesOf } from './drawing';
+import { drawLogic, type LogicDrawing, placesOf } from './drawing';
 
 /** Where the elements of a logic block are kept (section 4 of docs/design/software-blocks.md). A place is no part of the design. */
 
@@ -18,11 +18,15 @@ export function withPlaces(p: Project, blockId: string): Project {
   return missing.length ? placed(p, blockId, Object.fromEntries(missing)) : p;
 }
 
-export function moved(p: Project, blockId: string, id: string, dx: number, dy: number): Project {
-  const all = drawnPlaces(p, blockId);
+/** The places in a picture when one element is moved. */
+export function movedIn(drawing: LogicDrawing, id: string, dx: number, dy: number): Record<string, { x: number; y: number }> {
+  const all = placesOf(drawing);
   const at = all[id];
-  return at ? placed(p, blockId, { ...all, [id]: { x: at.x + dx, y: at.y + dy } }) : p;
+  return at ? { ...all, [id]: { x: at.x + dx, y: at.y + dy } } : all;
 }
+
+export const moved = (p: Project, blockId: string, id: string, dx: number, dy: number): Project =>
+  placed(p, blockId, movedIn(drawLogic(p, blockById(p, blockId)!, { types: true }), id, dx, dy));
 
 /** All elements where the arrangement puts them. */
 export function arranged(p: Project, blockId: string): Project {

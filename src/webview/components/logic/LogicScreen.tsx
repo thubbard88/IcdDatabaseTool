@@ -24,7 +24,7 @@ import { drawLogic } from './drawing';
 import { type Act, ElementForm } from './ElementForm';
 import { LogicLists } from './Lists';
 import { Palette } from './Palette';
-import { arranged, moved, withPlaces } from './places';
+import { arranged, moved, movedIn, withPlaces } from './places';
 import { type Shown, TryIt } from './TryIt';
 import { elementName, namesIn, portWords, shapeWords } from './words';
 import '../blocks/diagram.css';
@@ -230,7 +230,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
   const types = view.types !== false;
   const shownNow = useMemo(() => (view.list ? undefined : drawLogic(project, block, { types, values })), [project, block, types, values, view.list]);
   const drawing = shownNow && move && !readOnly
-    ? drawLogic(moved(project, block.id, move.ids[0], move.dx, move.dy), block, { types, values }, undefined, shownNow.arrangement)
+    ? drawLogic(project, block, { types, values }, movedIn(shownNow, move.ids[0], move.dx, move.dy), shownNow.arrangement)
     : shownNow;
 
   const shows = useMemo((): Shown[] => {
@@ -302,7 +302,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
                   ? <p className="secondary">This logic block is empty. Add ports at the right, and elements with "Add element".</p>
                   : (
                     <>
-                      {drawing!.partly && <p className="callout warn">The diagram cannot show all lines. The list has all of them.</p>}
+                      {drawing!.partly && <p className="callout warn">The diagram cannot show all ports and lines. The list has all of them.</p>}
                       <LogicCanvas drawing={drawing!} item={item} faults={marked} editor={editor} label={`Logic diagram of ${block.name}`} types={types} onShow={(choice) => setView({ ...view, ...choice })} onSelect={pick} />
                     </>
                   )
