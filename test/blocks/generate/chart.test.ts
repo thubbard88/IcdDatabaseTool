@@ -273,6 +273,7 @@ describe.skipIf(!COMPILERS.length)('the warnings that the file of a chart switch
 });
 
 describe.skipIf(!COMPILERS.length)('random charts', () => {
+  // The first steps run before any init().
   it('give the same states and out ports in C++ as in the interpreter', () => {
     // Also charts in which nothing reads an in port, or there is no port at all: no unused name may be left.
     const empty = [chartOf('', 'A', { A: {} }), chartOf('go:boolean >n:int32', 'A', { A: { during: 'n=5' } }), chartOf('go:boolean', 'A', { A: {}, B: {} }, 'A->B 1: true', 'B->A 1: go'), chartOf('', 'in', { in: {}, goes: {} }, 'in->goes 1: true')];

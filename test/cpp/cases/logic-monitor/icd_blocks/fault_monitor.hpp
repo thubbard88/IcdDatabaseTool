@@ -24,9 +24,9 @@ class Block final {
 
  private:
   // On delay "held" (ICD-BLK-200001-E100004): on 2 s. 2 s is reached 4 steps of 0.5 s after a change
-  std::uint32_t held_count{};
+  std::uint32_t held_count = static_cast<std::uint32_t>(0U);
   // Latch "fault" (ICD-BLK-200001-E100005): latch
-  bool fault_on{};
+  bool fault_on = false;
 };
 
 }  // namespace icd_blocks::fault_monitor

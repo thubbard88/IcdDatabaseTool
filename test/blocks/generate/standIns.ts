@@ -11,7 +11,7 @@ import { isVector, reference, seedOf } from './reference';
  * reference writes for the same.
  */
 
-/** Steps before init() is called again, and steps after it. */
+/** Steps before init() is called for the first time, and steps after it. The first ones show that nothing needs it. */
 const BEFORE = 5;
 const AFTER = 24;
 

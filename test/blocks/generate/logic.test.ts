@@ -51,6 +51,17 @@ describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
     expect(wrong.filter((w) => !w.includes('Build this file without'))).toEqual([]);
   });
 
+  // No port has a vector, so nothing but the memory needs what types.hpp has for vectors.
+  it('has the start of a vector that stays inside, without init()', { timeout: 600_000 }, async () => {
+    const logic = build({ a: 'boolean' }, {
+      k: [{ kind: 'constant', type: typeOf('boolean[3]'), value: ['false', 'true', 'false'] }], both: [{ kind: 'AND', inputs: 2 }, 'k', 'a'],
+      off: [{ kind: 'off-delay', time: { value: 2, unit: 's' } }, 'both'], any: [{ kind: 'OR', inputs: 1 }, 'off'],
+    }, { y: ['boolean', 'any'] });
+    const inputs = [false, false, true, false, false, false].map((a) => ({ a }));
+    const { files, made } = programOf([{ name: 'inside', logic, dt: 1 }], (p) => [{ rows: evaluate(p, 1, inputs), restart: 4 }]);
+    expect(await differences(files, made)).toEqual([]);
+  });
+
   // One line with so many values crashes clang.
   it('takes the longest vector at every element that gathers one', { timeout: 600_000 }, async () => {
     const places = 65_535;
