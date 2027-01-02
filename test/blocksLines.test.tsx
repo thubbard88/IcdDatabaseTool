@@ -158,6 +158,44 @@ describe('what a line says', () => {
     expect(free.filter((x) => x === 'alarm : bool')).toHaveLength(1);
   });
 
+  /** Lines by hand: the ports that they come from, and their points. */
+  const byHand = (lines: [string, number[], string[]?][], block: Rect): Drawing => ({
+    boxes: [{ id: 'b', x: block.x, y: block.y, width: block.w, height: block.h }], edges: [], dots: [], leftOut: [], bounds: { x: 0, y: 0, w: 300, h: 300 },
+    lines: lines.map(([from, at, marks = []], i) => ({
+      id: `${i}`, from, clean: true, label: '', points: at.flatMap((x, n) => (n % 2 ? [] : [{ x, y: at[n + 1] }])),
+      facts: { kind: 'scalar', name: `name_${from}`, type: 'double', marks: marks.map((word) => ({ word, text: word })) },
+    })),
+  }) as unknown as Drawing;
+
+  it('writes no name where the line of another signal runs along it', () => {
+    // Nothing is free above the first line, and the second runs 10 px below it, through the name or just under it.
+    const d = byHand([['a', [0, 100, 200, 100]], ['b', [0, 110, 200, 110]]], { x: 0, y: 0, w: 200, h: 99 });
+    const placed = placeLabels(d, false, new Map());
+    expect(placed.get('0')!.name!.shown).toBe(false);
+    expect(placed.get('1')!.name).toMatchObject({ shown: true, y: 112 });
+  });
+
+  it('puts a mark on no piece that the line shares with another of its port', () => {
+    // Both lines run together up to x = 140. Only the first has the delay, and there is no room on its own piece.
+    const d = byHand([['a', [0, 100, 200, 100], ['delay']], ['a', [0, 100, 140, 100, 140, 200, 220, 200]]], { x: 150, y: 94, w: 50, h: 12 });
+    const [box] = placeLabels(d, false, new Map()).get('0')!.boxes;
+    expect(box.x).toBeGreaterThan(140);
+  });
+
+  it('says it where two blocks touch, as nobody sees the line between them', () => {
+    const p = { ...withBlocks(), blockPlaces: [] };
+    const first = drawingOf(p, BLOCK.exec).boxes.find((b) => b.id === BLOCK.filter)!;
+    const second = drawingOf(p, BLOCK.exec).boxes.find((b) => b.id === BLOCK.monitor)!;
+    // The ports at one height: baro_alt and value.
+    const y = first.ports.find((x) => x.id === PORT.altitude)!.y - second.ports.find((x) => x.id === PORT.value)!.y;
+    const d = drawingOf({ ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: first.width, y } } }] }, BLOCK.exec);
+    const line = d.lines.find((l) => l.id === PORT.value)!;
+    expect(new Set(line.points.map((q) => `${q.x} ${q.y}`)).size).toBe(1);
+    expect(line.clean).toBe(false);
+    expect(line.label).toContain('No free way for this line.');
+    expect(placeLabels(d, false, new Map()).get(PORT.value)!.boxes.map((b) => b.text).join(', ')).toBe('delay, sample');
+  });
+
   it('lays no small box over another, also where there is no room for them', () => {
     const p = withBlocks();
     const tight = { ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: 285, y: 0 } } }] };
@@ -211,6 +249,8 @@ describe('lines on the screen', () => {
     const tight = { ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: 270, y: 0 } } }] };
     open(at(''), tight);
     expect(svg().querySelector('.bd-said')).toBeNull();
+    // That it is not written is said.
+    expect(main().getByText(/One signal name has no free place\. Select the line to read it, or press List\./)).toBeTruthy();
     cleanup();
     open(at(`&item=${PORT.value}`), tight);
     expect(svg().querySelector('.bd-said')!.textContent).toBe('baro_alt');

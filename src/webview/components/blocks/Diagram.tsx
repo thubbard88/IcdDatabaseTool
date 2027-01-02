@@ -46,6 +46,11 @@ export function BlockDiagram({ drawing, item, label, findings, lineFindings, typ
 }) {
   const { bounds, boxes, edges, lines } = drawing;
   const placed = useMemo(() => placeLabels(drawing, types, lineFindings), [drawing, types, lineFindings]);
+  // The lines of one port have one name, so it is missing only where none of them says it.
+  const unnamed = useMemo(() => {
+    const named = new Set(lines.filter((l) => placed.get(l.id)!.name?.shown).map((l) => l.from));
+    return new Set(lines.filter((l) => l.facts.name !== undefined && !named.has(l.from)).map((l) => l.from)).size;
+  }, [lines, placed]);
   const arrow = `${useId().replace(/:/g, '')}-arrow`;
   const frame = useRef<HTMLDivElement>(null);
 
@@ -171,6 +176,7 @@ export function BlockDiagram({ drawing, item, label, findings, lineFindings, typ
       <p className="secondary bd-keys" id={`${arrow}-keys`}>
         Arrow keys go from block to block. Enter opens a parent, Space selects. Shift with an arrow key moves the view; plus, minus and 0 zoom.
         {clipped && zoom >= SMALLEST && ' Not all is in sight. Drag or scroll to see the rest, or press Fit.'}
+        {zoom >= FAR && unnamed > 0 && ` ${unnamed === 1 ? 'One signal name has' : `${unnamed} signal names have`} no free place. Select the line to read it, or press List.`}
         {zoom < FAR && ' At this size the names are not shown. Zoom in to read them.'}
       </p>
       <div
