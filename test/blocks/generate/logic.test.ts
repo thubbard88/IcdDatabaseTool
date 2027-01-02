@@ -41,6 +41,16 @@ describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
     expect(await differences(files, made)).toEqual([]);
   });
 
+  // (a + b) - b is not a when b is large. With these flags a compiler may say that it is. GCC tells so by a macro, and then
+  // the file refuses to be built. clang tells nothing, and follows the pragma.
+  it('does not change the order of a sum, or refuses the flags that ask for it', { timeout: 600_000 }, async () => {
+    const logic = build({ a: 'float64', b: 'float64' }, { sum: [{ kind: 'add' }, 'a', 'b'], rest: [{ kind: 'subtract' }, 'sum', 'b'], same: [{ kind: 'compare', op: '==' }, 'rest', 'a'] }, { y: ['boolean', 'same'] });
+    const rows = [{ in: { a: 1.5, b: 1e17 }, out: { y: false } }, { in: { a: 1.5, b: 1 }, out: { y: true } }];
+    const { files, made } = programOf([{ name: 'sums', logic, dt: 1 }], () => [{ rows, restart: 0 }]);
+    const wrong = await differences(files, made, ['-O2', '-fassociative-math', '-fno-signed-zeros', '-fno-trapping-math']);
+    expect(wrong.filter((w) => !w.includes('Build this file without'))).toEqual([]);
+  });
+
   // One line with so many values crashes clang.
   it('takes the longest vector at every element that gathers one', { timeout: 600_000 }, async () => {
     const places = 65_535;

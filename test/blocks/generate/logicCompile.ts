@@ -25,8 +25,8 @@ export const there = (() => { if (process.platform === 'win32') return false; tr
 
 const run = promisify(execFile);
 
-/** Builds and runs the program in each way, two at a time, and gives what differs. */
-export async function differences(files: Record<string, string>, made: ReturnType<typeof mainOf>): Promise<string[]> {
+/** Builds and runs the program in each way, two at a time, and gives what differs. `more`: flags beside those of each way. */
+export async function differences(files: Record<string, string>, made: ReturnType<typeof mainOf>, more: readonly string[] = []): Promise<string[]> {
   const at = mkdtempSync(join(tmpdir(), 'icd-logic-'));
   try {
     for (const [file, text] of Object.entries({ ...files, 'main.cpp': made.source })) {
@@ -41,7 +41,7 @@ export async function differences(files: Record<string, string>, made: ReturnTyp
         const i = next++, [cxx, ...flags] = BUILDS[i];
         const exe = join(at, `run${i}`), out = join(at, `out${i}.bin`);
         try {
-          await run(cxx, [...flags, ...FLAGS, '-I', at, '-o', exe, join(at, 'main.cpp')], { maxBuffer: 1 << 26 });
+          await run(cxx, [...flags, ...FLAGS, ...more, '-I', at, '-o', exe, join(at, 'main.cpp')], { maxBuffer: 1 << 26 });
           await run(exe, [join(at, 'in.bin'), out], { maxBuffer: 1 << 26 });
           const bytes = readFileSync(out);
           wrong.push(...made.check(new BigUint64Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))).slice(0, 5).map((w) => `${BUILDS[i].join(' ')}: ${w}`));
