@@ -1,0 +1,11 @@
+mix Ports_12d4019e
+["icd-ports-1",[["in","pitch",["double",null,"deg"],null,false,null],["in","flags",["uint8",4,""],null,false,null],["in","reason",["type:Reason",null,""],null,false,null],["in","state",["type:State",null,""],null,true,null],["in","item",["type:ItemRef",null,""],null,true,null],["in","std",["int32",null,""],null,true,null],["in","types",["type:Mode",null,""],null,true,null],["out","nav_state",["type:NavState",null,""],null,false,null],["out","vector",["type:Vector",null,""],null,false,null]],[["opaque","ItemRef","const nav::Item*"],["enum","Mode","uint8","",[["Standby","0"],["Active","1"]]],["struct","NavState","",[["altitude",["double",null,"ft"]],["flags",["uint8",4,""]],["mode",["type:Mode",null,""]],["wide",["type:Wide",null,""]],["gain",["float",null,""]],["big",["uint64",null,""]],["state",["type:State",null,""]],["many",["type:Vector",2,""]]]],["enum","Reason","uint16","nav::Reason",[["None","0"],["Lost","700"]]],["struct","State","nav::State",[["altitude",["double",null,"ft"]],["flags",["uint8",4,""]],["reason",["type:Reason",null,""]]]],["opaque","Vector","nav::Vec<float, 3>"],["enum","Wide","int64","",[["Lowest","-9223372036854775808"],["Zero","0"]]]]]
+
+gaps Ports_86712f44
+["icd-ports-1",[["in","value",["int32",null,""],null,false,null],["out","one",["int32",null,""],null,false,null],["out","two",["int32",null,""],null,false,null]],[]]
+
+filter Ports_e61592cf
+["icd-ports-1",[["in","altitude",["double",null,"ft"],null,false,null],["out","smooth",["double",null,"ft"],null,false,null],["in","read_clock",null,[[["in","scale",["uint32",null,""]],["out","ticks",["uint64",null,""]]],["bool",null,""]],false,null],["in","queue",["type:Handle",null,""],null,true,null],["out","queue_out",["type:Handle",null,""],null,false,"queue"]],[["opaque","Handle","queue::Handle"]]]
+
+user Ports_c646ca27
+["icd-ports-1",[["out","read_clock",null,[[["in","scale",["uint32",null,""]],["out","ticks",["uint64",null,""]]],["bool",null,""]],false,null],["out","beep",null,[[["in","count",["int32",null,""]]],null],false,null],["out","time",["uint64",null,""],null,false,null]],[]]

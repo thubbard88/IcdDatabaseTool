@@ -6,7 +6,8 @@
 // test/cpp/mustNotCompile/<name>/ wrong.cpp must be refused, right.cpp (its corrected twin) must compile, and errors.json names
 //                                 the text that the error has, for gcc and for clang. So a typing mistake does not pass as success.
 //
-// Every check is done with each compiler as C++17 and as C++20.
+// Every check is done with each compiler as C++17 and as C++20. A program of cases/ is built and run twice: without
+// optimization, and with -O2.
 //
 // Options: --compilers a,b   instead of c++, g++ and clang++ (each one that is there)
 //          --jobs <n>        cases at the same time, 2 if not given
@@ -21,11 +22,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blockHeaders } from './blockCpp.mjs';
 
 export const STANDARDS = ['c++17', 'c++20'];
 export const FLAGS = ['-Wall', '-Wextra', '-Werror', '-pedantic'];
 /** A case with this file is compiled with this flag too: no multiplication and addition joined into one operation. */
 export const NO_CONTRACT = { file: 'no-fp-contract', flag: '-ffp-contract=off' };
+/** Each program that runs is built a second time with this flag: a fault can hide without optimization, and show with it. */
+export const OPTIMIZED = '-O2';
 export const COMPILERS = ['c++', 'g++', 'clang++'];
 export const SOURCE = '.cpp';
 export const HEADERS = ['.h', '.hpp'];
@@ -47,6 +51,7 @@ const SHOWN_LINES = 15;
  * Bazel does not run these steps.
  */
 export const GENERATORS = [
+  blockHeaders,
 ];
 
 export class UsageError extends Error {}
@@ -214,14 +219,18 @@ export async function checkCase(testCase, compiler, { standard, source, out, exe
       const fault = failure(`The compiler, for ${header} by itself,`, await compile(['-c', alone, '-o', path.join(out, `alone${i}.o`)]), timeout);
       if (fault) return fault;
     }
-    const program = path.join(out, 'program');
-    const built = failure('The compiler', await compile([...files.filter((f) => f.endsWith(SOURCE)), '-o', program]), timeout);
-    if (built) return built;
-    const result = await exec(program, [], { cwd: out, timeout });
-    const ran = failure('The program', result, timeout);
-    if (ran) return ran;
     const expected = lines(fs.readFileSync(path.join(source, 'expected.txt'), 'utf8'));
-    return lines(result.stdout) === expected ? '' : `The output is not that of expected.txt.\nExpected:\n${first(expected)}\nPrinted:\n${first(result.stdout)}`;
+    for (const optimized of [[], [OPTIMIZED]]) {
+      const how = optimized.length ? `, with ${OPTIMIZED},` : '';
+      const program = path.join(out, `program${optimized.join('')}`);
+      const built = failure(`The compiler${how}`, await compile([...optimized, ...files.filter((f) => f.endsWith(SOURCE)), '-o', program]), timeout);
+      if (built) return built;
+      const result = await exec(program, [], { cwd: out, timeout });
+      const ran = failure(`The program${how}`, result, timeout);
+      if (ran) return ran;
+      if (lines(result.stdout) !== expected) return `The output${how} is not that of expected.txt.\nExpected:\n${first(expected)}\nPrinted:\n${first(result.stdout)}`;
+    }
+    return '';
   }
 
   const text = testCase.errors[compiler.family];
