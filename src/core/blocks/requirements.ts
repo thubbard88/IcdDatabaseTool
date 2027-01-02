@@ -108,7 +108,8 @@ function add(p: Project, blockId: string, level: Level, requirement: BlockRequir
   if (!block) return refuse(NO_BLOCK);
   const id = oneLine(requirement.id);
   const old = entries(block, level).find((r) => r.id === id);
-  const others = entries(block, level).filter((r) => r !== old);
+  // By ID, as a Git merge can leave one twice.
+  const others = entries(block, level).filter((r) => r.id !== id);
   return setRequirements(p, blockId, { [LIST[level]]: [...others, { ...old, ...requirement, id }] });
 }
 
@@ -161,7 +162,8 @@ export function requirementsLost(p: Project, blockId: string): { id: string; lev
  */
 export function requirementsToTest(p: Project, blockId: string): BlockRequirement[] {
   const block = blockById(p, blockId);
-  return block ? [...entries(block, 'low')].sort((a, b) => byCode(a.id, b.id)) : [];
+  // A Git merge can leave one twice, and two files of cases cannot have one name. The first counts.
+  return block ? entries(block, 'low').filter((r, i, all) => all.findIndex((x) => x.id === r.id) === i).sort((a, b) => byCode(a.id, b.id)) : [];
 }
 
 /* ---------- The table ---------- */
@@ -251,28 +253,35 @@ export function againstList(p: Project, list?: RequirementList): AgainstList {
   if (!list) return { assessed: false, missing: 'The requirement files were not read.' };
   if (!list.requirements.length && !list.retired) return { assessed: false, missing: 'The requirement files that were read have no requirement.' };
 
-  const findings = requirementRows(p, list).flatMap((row): ListFinding[] => {
+  const rows = requirementRows(p, list);
+  /** By the ID in lower case: what the files have. An ID that differs only in case is most likely a slip. */
+  const written = new Map(rows.filter((r) => r.listed).map((r) => [r.id.toLowerCase(), r.id]));
+  const slips = new Set(rows.filter((r) => !r.listed).flatMap((r) => written.get(r.id.toLowerCase()) ?? []));
+  const count = list.problems.length;
+  const findings = rows.flatMap((row): ListFinding[] => {
     const blocks = [...new Set([...row.owners, ...row.allocated])].sort(byCode);
     const names = (ids: string[]) => ids.map((id) => named(p, blockById(p, id)!)).join(', ');
     const found = (kind: ListFinding['kind'], text: string): ListFinding[] => [{ kind, id: row.id, text, blocks }];
     const where = `${blocks.length === 1 ? 'Block' : 'Blocks'} ${names(blocks)}`;
     if (!row.listed) {
-      return found('unknown', `${row.id} is not in the requirement files that were read${list.retired ? ', or it is retired there' : ''}. ${where} ${blocks.length === 1 ? 'has' : 'have'} it.`);
+      const right = written.get(row.id.toLowerCase());
+      if (right !== undefined) return found('unknown', `The requirement files write ${row.id} as ${right}, and upper and lower case count. Correct the ID at ${where[0].toLowerCase()}${where.slice(1)}.`);
+      return found('unknown', `${row.id} is not in the requirement files that were read${list.retired ? ', or it is retired there' : ''}. ${where} ${blocks.length === 1 ? 'has' : 'have'} it. ${count ? 'The files have problems, so it may be in a part that was not read. Look at those first.' : 'Correct the ID, or take it away there.'}`);
     }
     const level = row.levels.join(' and ');
     // A block has it in the list of a level that the files do not give it.
     const wrong = row.levels.length === 1 && (row.levels[0] === 'high' ? row.owners.length : row.allocated.length);
     if (wrong) {
       return found('level', row.levels[0] === 'high'
-        ? `The files say that ${row.id} is high level. Block ${names(row.owners)} has it as its own low-level requirement.`
-        : `The files say that ${row.id} is low level. It is allocated as high level to block ${names(row.allocated)}.${row.owners.length ? '' : ' No block owns it.'}`);
+        ? `The files say that ${row.id} is high level. Block ${names(row.owners)} has it as its own low-level requirement. Allocate it in place of that, or correct the level in the files.`
+        : `The files say that ${row.id} is low level. It is allocated as high level to block ${names(row.allocated)}.${row.owners.length ? ' Take it away there, or correct the level in the files.' : ' No block owns it. Let a block own it in place of that, or correct the level in the files.'}`);
     }
-    if (!row.missing!.length) return [];
-    if (row.missing!.includes('block')) return found('uncovered', `No block has ${row.id}. The files do not say its level.`);
-    const what = row.missing!.map((x) => (x === 'owner' ? 'No block owns it.' : 'It is allocated to no block.')).join(' ');
+    // Said at the ID that differs only in case.
+    if (!row.missing!.length || (!blocks.length && slips.has(row.id))) return [];
+    if (row.missing!.includes('block')) return found('uncovered', `No block has ${row.id}. The files do not say its level. Give it to a block, or say its level in the files.`);
+    const what = row.missing!.map((x) => (x === 'owner' ? 'No block owns it. Choose the block that implements it.' : 'It is allocated to no block. Allocate it to each block that serves it.')).join(' ');
     return found('uncovered', `${row.id} is ${level} level. ${what}`);
   });
 
-  const count = list.problems.length;
   return { assessed: true, findings, ...(count && { unsure: `The requirement files have ${count} ${count === 1 ? 'problem' : 'problems'}. Some requirements may be missing or read wrongly.` }) };
 }

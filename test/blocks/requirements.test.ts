@@ -77,6 +77,13 @@ describe('owning and allocating', () => {
     expect(block(q, BLOCK.monitor).lowLevel).toEqual(block(p, BLOCK.filter).lowLevel);
     expect(why(handOverRequirement(p, 'LLR-9', BLOCK.monitor))).toBe('No block owns LLR-9. There is nothing to hand over.');
   });
+  it('mends a list that has one ID twice, as after a Git merge', () => {
+    const twice: Project = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.filter ? { ...b, lowLevel: [{ id: 'LLR-1', title: 'A' }, { id: 'LLR-1', title: 'B' }] } : b)) };
+    expect(requirementsToTest(twice, BLOCK.filter)).toEqual([{ id: 'LLR-1', title: 'A' }]);
+    expect(block(done(ownRequirement(twice, BLOCK.filter, { id: 'LLR-1', title: 'C' })), BLOCK.filter).lowLevel).toEqual([{ id: 'LLR-1', title: 'C' }]);
+    const q = done(handOverRequirement(twice, 'LLR-1', BLOCK.monitor));
+    expect([block(q, BLOCK.filter).lowLevel, block(q, BLOCK.monitor).lowLevel]).toEqual([undefined, [{ id: 'LLR-1', title: 'A' }]]);
+  });
   it('leaves one owner of two', () => {
     const q = done(handOverRequirement(twoOwners(), 'LLR-1', BLOCK.monitor));
     expect(ownersOf(q, 'LLR-1').map((b) => b.id)).toEqual([BLOCK.monitor]);
@@ -130,8 +137,8 @@ describe('block-requirement-owner', () => {
 describe('block-requirement-none', () => {
   it('warns of each block that is not a parent and owns none, and of no other', () => {
     expect(of(p, 'block-requirement-none').map((f) => [f.id, f.level, f.text])).toEqual([
-      [`block-requirement-none:${BLOCK.monitor}`, 'Warning', 'Block exec.monitor owns no low-level requirement.'],
-      [`block-requirement-none:${BLOCK.modes}`, 'Warning', 'Block exec.modes owns no low-level requirement.'],
+      [`block-requirement-none:${BLOCK.monitor}`, 'Warning', 'Block exec.monitor owns no low-level requirement. Add those that it implements.'],
+      [`block-requirement-none:${BLOCK.modes}`, 'Warning', 'Block exec.modes owns no low-level requirement. Add those that it implements.'],
     ]);
   });
   it('warns of a parent without high-level ones inside a parent that has some', () => {
@@ -139,7 +146,7 @@ describe('block-requirement-none', () => {
     const about = (x: Project) => of(x, 'block-requirement-none').filter((f) => f.item === 'exec.inner');
     expect(about(inner)).toEqual([]);
     const outer = done(allocateRequirement(inner, BLOCK.exec, { id: 'HLR-2' }));
-    expect(about(outer)).toMatchObject([{ text: 'No high-level requirement is allocated to block exec.inner. Block exec around it has some.' }]);
+    expect(about(outer)).toMatchObject([{ text: 'No high-level requirement is allocated to block exec.inner. Block exec around it has some. Allocate those that it serves.' }]);
     expect(about(done(allocateRequirement(outer, 'ICD-BLK-100009', { id: 'HLR-2' })))).toEqual([]);
   });
 });
@@ -165,8 +172,8 @@ describe('against the requirement files', () => {
   it('gives one finding for each requirement that no block has', () => {
     expect(list.problems).toEqual([]);
     expect(againstList(p, list)).toEqual({ assessed: true, findings: [
-      { kind: 'uncovered', id: 'HLR-2', text: 'HLR-2 is high level. It is allocated to no block.', blocks: [] },
-      { kind: 'uncovered', id: 'LLR-2', text: 'LLR-2 is low level. No block owns it.', blocks: [] },
+      { kind: 'uncovered', id: 'HLR-2', text: 'HLR-2 is high level. It is allocated to no block. Allocate it to each block that serves it.', blocks: [] },
+      { kind: 'uncovered', id: 'LLR-2', text: 'LLR-2 is low level. No block owns it. Choose the block that implements it.', blocks: [] },
     ] });
     const q = done(ownRequirement(done(allocateRequirement(p, BLOCK.exec, { id: 'HLR-2' })), BLOCK.modes, { id: 'LLR-2' }));
     expect(againstList(q, list)).toEqual({ assessed: true, findings: [] });
@@ -176,15 +183,29 @@ describe('against the requirement files', () => {
     expect(block(q, BLOCK.monitor).lowLevel).toEqual([{ id: 'LLR-9' }]);
     expect(requirementRows(q, list).find((r) => r.id === 'LLR-9')).toMatchObject({ listed: false, owners: [BLOCK.monitor] });
     const found = againstList(q, list);
-    expect(found.assessed && found.findings.filter((f) => f.id === 'LLR-9')).toEqual([{ kind: 'unknown', id: 'LLR-9', text: 'LLR-9 is not in the requirement files that were read. Block exec.monitor has it.', blocks: [BLOCK.monitor] }]);
+    expect(found.assessed && found.findings.filter((f) => f.id === 'LLR-9')).toEqual([{ kind: 'unknown', id: 'LLR-9', text: 'LLR-9 is not in the requirement files that were read. Block exec.monitor has it. Correct the ID, or take it away there.', blocks: [BLOCK.monitor] }]);
     const gone = againstList(q, listOf('LLR-1,,low,\nHLR-1,,high,\nLLR-9,,low,Retired', ['retired']));
     expect(gone.assessed && gone.findings[0].text).toMatch(/or it is retired there/);
+  });
+  it('gives one finding for an ID that differs from that of the files only in case', () => {
+    const q = done(ownRequirement(done(removeRequirement(p, BLOCK.filter, 'low', 'LLR-1')), BLOCK.filter, { id: 'llr-1' }));
+    expect(againstList(q, listOf('LLR-1,,low,\nHLR-1,,high,'))).toEqual({ assessed: true, findings: [
+      { kind: 'unknown', id: 'llr-1', text: 'The requirement files write llr-1 as LLR-1, and upper and lower case count. Correct the ID at block exec.nav_filter.', blocks: [BLOCK.filter] },
+    ] });
+    // Another block has the right one: that one is fine, and this one still is not.
+    const both = done(ownRequirement(q, BLOCK.monitor, { id: 'LLR-1' }));
+    const found = againstList(both, listOf('LLR-1,,low,\nHLR-1,,high,'));
+    expect(found.assessed && found.findings.map((f) => f.id)).toEqual(['llr-1']);
+  });
+  it('does not say for certain that an ID is not in the files when a file was not read', () => {
+    const partly = readRequirements([{ file: 'r.csv', text: 'id,level\nHLR-1,high' }, { file: 'r.docx', text: '' }], { level: { by: 'id', high: [], low: [] }, retired: [] });
+    expect(againstList(p, partly)).toMatchObject({ assessed: true, unsure: expect.any(String), findings: [{ kind: 'unknown', id: 'LLR-1', text: 'LLR-1 is not in the requirement files that were read. Block exec.nav_filter has it. The files have problems, so it may be in a part that was not read. Look at those first.' }] });
   });
   it('gives one finding where the files give another level', () => {
     const found = againstList(p, listOf('HLR-1,,low,\nLLR-1,,high,'));
     expect(found.assessed && found.findings).toEqual([
-      { kind: 'level', id: 'HLR-1', text: 'The files say that HLR-1 is low level. It is allocated as high level to block exec.nav_filter. No block owns it.', blocks: [BLOCK.filter] },
-      { kind: 'level', id: 'LLR-1', text: 'The files say that LLR-1 is high level. Block exec.nav_filter has it as its own low-level requirement.', blocks: [BLOCK.filter] },
+      { kind: 'level', id: 'HLR-1', text: 'The files say that HLR-1 is low level. It is allocated as high level to block exec.nav_filter. No block owns it. Let a block own it in place of that, or correct the level in the files.', blocks: [BLOCK.filter] },
+      { kind: 'level', id: 'LLR-1', text: 'The files say that LLR-1 is high level. Block exec.nav_filter has it as its own low-level requirement. Allocate it in place of that, or correct the level in the files.', blocks: [BLOCK.filter] },
     ]);
   });
   it('wants an owner and an allocation of a requirement that is both', () => {
@@ -195,7 +216,7 @@ describe('against the requirement files', () => {
   });
   it('never guesses a level', () => {
     const found = againstList(p, listOf('HLR-1,,,\nLLR-1,,,\nX,,,'));
-    expect(found.assessed && found.findings).toEqual([{ kind: 'uncovered', id: 'X', text: 'No block has X. The files do not say its level.', blocks: [] }]);
+    expect(found.assessed && found.findings).toEqual([{ kind: 'uncovered', id: 'X', text: 'No block has X. The files do not say its level. Give it to a block, or say its level in the files.', blocks: [] }]);
   });
   it('says that it is unsure where the files had problems', () => {
     const twice = listOf('LLR-1,,low,\nLLR-1,,low,\nHLR-1,,high,');

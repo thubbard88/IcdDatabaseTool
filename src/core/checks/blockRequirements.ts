@@ -38,8 +38,8 @@ export const blockRequirementNone = rule({
   id: 'block-requirement-none', applies: hasBlocks,
   check: ({ p }) => ({ findings: blocksOf(p).flatMap((b) => {
     const outer = b.parent === undefined ? undefined : blockById(p, b.parent);
-    const text = b.kind !== 'parent' ? (b.lowLevel?.length ? undefined : `Block ${named(p, b)} owns no low-level requirement.`)
-      : outer?.highLevel?.length && !b.highLevel?.length ? `No high-level requirement is allocated to block ${named(p, b)}. Block ${named(p, outer)} around it has some.` : undefined;
+    const text = b.kind !== 'parent' ? (b.lowLevel?.length ? undefined : `Block ${named(p, b)} owns no low-level requirement. Add those that it implements.`)
+      : outer?.highLevel?.length && !b.highLevel?.length ? `No high-level requirement is allocated to block ${named(p, b)}. Block ${named(p, outer)} around it has some. Allocate those that it serves.` : undefined;
     return text === undefined ? [] : [finding('block-requirement-none', b.id, {
       item: named(p, b), level: 'Warning', where: 'blocks', devices: [], text,
       // Accepted for this block, whatever it is renamed to.
