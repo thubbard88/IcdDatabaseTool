@@ -11,9 +11,10 @@ const sizeOf = (s: DataType) => (s.length === undefined ? 'one value' : `a vecto
 /** Checks on what an element or a port states itself. They give what goes after its name. */
 export function typeWrong(type: DataType | undefined): string | undefined {
   if (!type) return 'has no type.';
-  const { base, length } = type;
+  const { base, length, unit } = type;
   if (!isBaseType(base)) return `has the type ${String((base as Partial<Enumeration> | undefined)?.name ?? base)}, which a logic block does not know.`;
-  return length === undefined || isCount(length) ? undefined : 'needs a length that is a whole number, 1 or more.';
+  if (length !== undefined && !isCount(length)) return 'needs a length that is a whole number, 1 or more.';
+  return unit === undefined || typeof unit === 'string' ? undefined : 'has a unit that is not a text.';
 }
 /** A value that is written, for its type. */
 export const cannotHold = (base: BaseType): string => (isEnumeration(base) ? `has a value that ${base.name} does not have.` : `has a value that ${base} cannot hold.`);
