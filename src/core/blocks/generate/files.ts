@@ -119,14 +119,20 @@ export interface Manifest {
 const isBelow = (path: unknown): path is string =>
   typeof path === 'string' && !/[\\:\u0000]/.test(path) && path.split('/').every((part) => part !== '' && part !== '.' && part !== '..') && path !== MANIFEST;
 
-/** What generated.json holds, or why it cannot be used. A path that leads out of the folder makes all of it unusable. */
+/**
+ * The files that the workbench makes. A list with another one was changed by somebody, and what it names may be theirs: a run
+ * would take it away.
+ */
+const isMade = (path: unknown): boolean => isBelow(path) && /^(BUILD\.bazel|icd_blocks(_test)?\/.+\.[ch]pp)$/.test(path);
+
+/** What generated.json holds, or why it cannot be used. A path that is none of ours makes all of it unusable. */
 export function readManifest(text: string): Manifest | { why: string } {
   let read: unknown;
   try { read = JSON.parse(text); } catch { return { why: 'It is no JSON.' }; }
   const m = read as Partial<Manifest> | null;
   if (!m || typeof m !== 'object' || typeof m.formatVersion !== 'number') return { why: 'It is not a list of generated files.' };
   if (m.formatVersion > MANIFEST_VERSION) return { why: 'A newer version of ICD Workbench wrote it. Use that version.' };
-  if (!Array.isArray(m.files) || !m.files.every((f) => f && isBelow(f.path) && typeof f.sha256 === 'string')) return { why: 'Its list of files is damaged.' };
+  if (!Array.isArray(m.files) || !m.files.every((f) => f && isMade(f.path) && typeof f.sha256 === 'string')) return { why: 'Its list of files is damaged.' };
   return { ...m, roots: Array.isArray(m.roots) ? m.roots : [], once: Array.isArray(m.once) ? m.once.filter(isBelow) : [], leftOut: Array.isArray(m.leftOut) ? m.leftOut : [] } as Manifest;
 }
 

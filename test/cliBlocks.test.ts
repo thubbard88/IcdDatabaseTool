@@ -289,6 +289,17 @@ describe('blocks generate', () => {
     }
   });
 
+  it('takes no file away that the workbench does not make, though the list names it with its checksum', async () => {
+    const [project, to] = [folderOf(model()), scratch()];
+    await generate(project, to);
+    put(to, { 'src/main.cpp': 'mine' });
+    const list = JSON.parse(text(to, 'generated.json'));
+    put(to, { 'generated.json': JSON.stringify({ ...list, files: [...list.files, { path: 'src/main.cpp', sha256: sha256('mine') }] }) });
+    const refused = await generate(project, to);
+    expect(refused.code).toBe(EXIT.invalid);
+    expect(text(to, 'src/main.cpp')).toBe('mine');
+  });
+
   // A folder that nobody may write to does not stop the administrator, and Windows has no such folder.
   const limited = process.platform !== 'win32' && process.getuid?.() !== 0;
 
