@@ -1,7 +1,9 @@
-import type { BlockPort, SoftwareBlock } from '../model/types';
+import type { BlockPort, Design, SoftwareBlock } from '../model/types';
 import { once } from '../once';
-import { blockById, blockOfPort, blocksOf, portById, type WithBlocks } from './find';
+import { blockById, blockOfPort, blocksOf, portById } from './find';
 import { groupsOf } from './order';
+
+type WithBlocks = Pick<Design, 'blocks'>;
 
 /**
  * Who calls whom (section 6 of docs/design/software-blocks.md, "Call ports"). A call line is the `calls` of a port. It can
