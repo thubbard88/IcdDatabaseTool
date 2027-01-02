@@ -139,7 +139,7 @@ An approval, a release or a right that somebody gives while you edit does not di
 
 ### Bring the protection up to date
 
-The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Form 4 can hold a project to a release policy, and can ask for a second check by an account that does nothing else. It also takes [what a project needs by name](#what-a-project-needs), such as how many sources an LRU needs, or which row of a supplier's workbook a value is from. The project manager sets both on **Baselines**, see [A release policy, and a second check](approvals.md#a-release-policy-and-a-second-check). The second check also needs [an account and a program of its own](checker.md). On an older form the screen says so, and a project without a policy goes on as before. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from any earlier form:
+The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Form 4 can hold a project to a release policy, and can ask for a second check by an account that does nothing else. It also takes [what a project needs by name](#what-a-project-needs), such as how many sources an LRU needs, or which row of a supplier's workbook a value is from. The project manager sets the policy and the second check on **Baselines**, see [A release policy, and a second check](approvals.md#a-release-policy-and-a-second-check). The second check also needs [an account and a program of its own](checker.md). On an older form the screen says so, and a project without a policy goes on as before. Form 5 takes [software as blocks](#software-as-blocks). Until then a governed project takes none: the save says so, and nothing of it is written. A project without blocks goes on as before. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from any earlier form:
 
 ```sh
 icd-workbench govern update --check --out try.sql
@@ -199,7 +199,7 @@ from icd_workbench.projects p where p.name = 'Demo';
 
 When it cannot be found out, name everybody who had the right to edit in that time. Those who are named are authors of the next commit, as if the server had noted them, so none of them approves it. An event in the project says who was named, by whom and why. Nothing is changed in the design.
 
-The update itself can find this: where the working copy is not what was last committed, and nobody is noted. That is also so when a project was made governed while it held edits that were not committed, and nobody has edited it since. Name those who worked on it before. The update to form 4 also lists a project that already holds how many independent sources an LRU needs. Name those who entered that.
+The update itself can find this: where the working copy is not what was last committed, and nobody is noted. That is also so when a project was made governed while it held edits that were not committed, and nobody has edited it since. Name those who worked on it before. The update to form 4 also lists a project that already holds how many independent sources an LRU needs. Name those who entered that. The update to form 5 does the same with one that already holds blocks or types of software, which only SQL can have put there.
 
 **What cannot be found afterwards:**
 
@@ -363,7 +363,7 @@ A flight software variable can be one of a [discrete](data-format.md#software-ma
 
 ### What a project needs
 
-From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are four. `release-policy` is for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. `supplier-source` is for one with a [supplier sheet](data-format.md#supplier-sheet) in a description. `sources` is for one that says [how many independent sources](data-format.md#sourceneeds) an LRU needs, which is the value `sourceNeeds` there. `shared-hardware` is for one whose descriptions say what the [hardware](data-format.md#hardware) of several LRUs is. The tables do not change for them.
+From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are five. `release-policy` is for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. `supplier-source` is for one with a [supplier sheet](data-format.md#supplier-sheet) in a description. `sources` is for one that says [how many independent sources](data-format.md#sourceneeds) an LRU needs, which is the value `sourceNeeds` there. `shared-hardware` is for one whose descriptions say what the [hardware](data-format.md#hardware) of several LRUs is. `software-blocks` is for one with [software as blocks](#software-as-blocks). The tables do not change for them.
 
 Where a connector is one of a description, the columns `type` and `gender` of `connectors` are empty, and the record has a `use`. A query for them has to read the description in `interfaces` as well.
 
@@ -371,6 +371,24 @@ Where a connector is one of a description, the columns `type` and `gender` of `c
 - A version that does not know one of the names says so and leaves the project alone. It does not lock the project for that either.
 - Neither the number nor the list goes back.
 - An ordinary save does not change the policy of a [governed project](#make-a-project-governed): nothing is written, and the message says so.
+
+### Software as blocks
+
+The blocks of software of a project are four values in `project_parts`, each there only when the project has something of it: `blocks`, `blockTypes`, `blockPlaces` with where each is drawn, and `blockSettings`. They are the same records as in [the files of a folder](data-format.md), in one list each. There is no table for them. A query takes the list apart:
+
+```sql
+select b ->> 'id' as id, b ->> 'name' as name, b ->> 'rateHz' as rate
+from icd_workbench.project_parts x
+join icd_workbench.projects p on p.id = x.project_id
+cross join lateral json_array_elements(x.value) b
+where p.name = 'ICD' and x.name = 'blocks';
+```
+
+- People who change different blocks at the same time both save, as with every other record. On one value of one block the second is asked.
+- In a [governed project](#make-a-project-governed) blocks and types are part of the design: whoever changes one is an author, and a commit of it ends the approvals. `blockPlaces` and `blockSettings` need the right to edit too. They are in no commit, make nobody an author and end no approval.
+- Who last changed a block, a type or a setting, and when, is a row of `last_changed` each, such as `blocks/ICD-BLK-100003`, as for every other record. In a folder that is in `people.json`. So two people who change two blocks do not meet there either. Moving a block on a diagram changes no mark.
+- A governed project needs [form 5 of the protection](#bring-the-protection-up-to-date) for them.
+- Each of the four is written as a whole, and only when something in it changed. Measured on 1 January 2027 with 2,000 blocks (1.7 MB) on the embedded engine of the tests, on a busy computer: a change of one block took less than 0.1 seconds, and about 1 second in a governed project, where the server reads all of them again.
 
 ### Format 4
 
