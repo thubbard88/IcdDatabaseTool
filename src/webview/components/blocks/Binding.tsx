@@ -3,7 +3,7 @@ import { bindChoices, lruByUid, messagesFor, setBinding, setRateChange, uidOf, v
 import type { BlockPort, PortBinding, Project, SoftwareBlock } from '../../../core/model/types';
 import { messageText } from '../../../core/sources';
 import { useProject } from '../../model/store';
-import { Check, Choice, type Act } from './fields';
+import { Check, Choice, type Act } from './BindingControls';
 
 /** What a port of a root block is in the ICD, and which LRUs run the block (issue 452). */
 

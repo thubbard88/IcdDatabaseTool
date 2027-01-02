@@ -8,7 +8,7 @@ import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
 import { BindingFields, RunsOn } from './Binding';
-import { Check, Choice, type Act } from './fields';
+import { Check, Choice, type Act } from './BindingControls';
 import { KIND, valueWords } from './words';
 
 /** The values of what is selected, to change them. Each change is one edit, and a refusal stands under its field. */
