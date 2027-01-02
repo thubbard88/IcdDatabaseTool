@@ -7,7 +7,7 @@ void Filter::init() {
   steps_ = 0;
 }
 
-void Filter::step(const In& in, const Out& out, Ports_e61592cf) {
+void Filter::step(const In& in, const Out& out, Ports_ac5e4868) {
   held_ += (in.altitude - held_) / 2.0;
   ++steps_;
   out.smooth = held_ + in.queue.number;

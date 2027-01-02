@@ -12,7 +12,7 @@
 class Filter final : public icd_blocks::exec::filter::Block, public icd_blocks::exec::filter::calls::Call_read_clock {
  public:
   void init() override;
-  void step(const In& in, const Out& out, Ports_e61592cf) override;
+  void step(const In& in, const Out& out, Ports_ac5e4868) override;
   bool read_clock(const std::uint32_t& scale, std::uint64_t& ticks) override;
 
  private:

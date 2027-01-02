@@ -10,7 +10,7 @@ namespace icd_blocks::exec::nav_filter {
 // High-level requirement HLR-1: Know the altitude
 class Block {
  protected:
-  struct Ports_b9e9c364 {};
+  struct Ports_3d148538 {};
   struct In {
     const double& pitch;  // deg
     const types::Queue& queue;
@@ -27,7 +27,7 @@ class Block {
  public:
   /** Hand code defines these two, with "final" on its class and "override" on each. */
   virtual void init() = 0;
-  virtual void step(const In& in, const Out& out, Ports_b9e9c364) = 0;
+  virtual void step(const In& in, const Out& out, Ports_3d148538) = 0;
 };
 
 }  // namespace icd_blocks::exec::nav_filter

@@ -4,8 +4,8 @@ mix Ports_12d4019e
 gaps Ports_86712f44
 ["icd-ports-1",[["in","value",["int32",null,""],null,false,null],["out","one",["int32",null,""],null,false,null],["out","two",["int32",null,""],null,false,null]],[]]
 
-filter Ports_e61592cf
-["icd-ports-1",[["in","altitude",["double",null,"ft"],null,false,null],["out","smooth",["double",null,"ft"],null,false,null],["in","read_clock",null,[[["in","scale",["uint32",null,""]],["out","ticks",["uint64",null,""]]],["bool",null,""]],false,null],["in","queue",["type:Handle",null,""],null,true,null],["out","queue_out",["type:Handle",null,""],null,false,"queue"]],[["opaque","Handle","queue::Handle"]]]
+filter Ports_ac5e4868
+["icd-ports-1",[["in","altitude",["double",null,"ft"],null,false,null],["in","queue",["type:Handle",null,""],null,true,null],["out","smooth",["double",null,"ft"],null,false,null],["out","queue_out",["type:Handle",null,""],null,false,"queue"],["in","read_clock",null,[[["in","scale",["uint32",null,""]],["out","ticks",["uint64",null,""]]],["bool",null,""]],false,null]],[["opaque","Handle","queue::Handle"]]]
 
 user Ports_c646ca27
 ["icd-ports-1",[["out","read_clock",null,[[["in","scale",["uint32",null,""]],["out","ticks",["uint64",null,""]]],["bool",null,""]],false,null],["out","beep",null,[[["in","count",["int32",null,""]]],null],false,null],["out","time",["uint64",null,""],null,false,null]],[]]
