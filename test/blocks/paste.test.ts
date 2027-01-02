@@ -7,7 +7,7 @@ import { fromFiles, toFiles } from '../present';
 import { designOf } from '../../src/core/stored/migrate';
 import { stored } from '../../src/core/stored/names';
 import { sampleProject } from '../../src/webview/model/sample';
-import { BLOCK, PORT, withBlocks } from './fixture';
+import { BLOCK, PORT, TYPE, withBlocks } from './fixture';
 
 /* Issue #441: copies of blocks, with what is inside. */
 
@@ -87,11 +87,27 @@ describe('copies of blocks', () => {
     expect(blockById(r.project, r.id)!.name).toBe('a b_2');
   });
 
+  it('take the names that types and values have by now, and are refused when one of them is gone', () => {
+    const mode = project.blockTypes!.find((t) => t.id === TYPE.mode)!;
+    const only = (p: Project) => (edit.removeBlock(p, BLOCK.modes) as { project: Project }).project;
+    const renamed = edit.setBlockType(only(project), { ...mode, name: 'Phase', values: mode.values!.map((v) => (v.name === 'Active' ? { ...v, name: 'Busy' } : v)) }) as { project: Project };
+    const r = paste(renamed.project, [BLOCK.modes], BLOCK.exec, project);
+    const states = blockById(r.project, r.id)!.chart!.states;
+    expect(states.flatMap((s) => [...(s.entry ?? []), ...(s.during ?? [])].map((a) => a.value)).sort()).toEqual(['Phase::Busy', 'Phase::Standby']);
+    const refused = { refused: 'A type, or a value of an enumeration, that the copied blocks use is not there any more. Copy them again.' };
+    // Active is only in the text of the chart.
+    const less = edit.setBlockType(only(project), { ...mode, values: mode.values!.slice(0, 1) }) as { project: Project };
+    expect(edit.pasteBlocks(less.project, { from: project, ids: [BLOCK.modes], parent: BLOCK.exec })).toEqual(refused);
+    // And this type only in an element.
+    const typed = { ...project, blocks: project.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, logic: { elements: b.logic!.elements.map((e) => (e.type ? { ...e, type: { base: TYPE.queue } } : e)) } } : b)) };
+    expect(edit.pasteBlocks({ ...project, blockTypes: project.blockTypes!.filter((t) => t.id !== TYPE.queue) }, { from: typed, ids: [BLOCK.monitor], parent: BLOCK.exec })).toEqual(refused);
+  });
+
   it('are refused in a block that holds none, and with nothing to paste', () => {
     expect(edit.pasteBlocks(project, { from: project, ids: [BLOCK.filter], parent: BLOCK.monitor })).toEqual({ refused: 'Block monitor is a logic block. Only a parent block holds other blocks.' });
     expect(edit.pasteBlocks(project, { from: project, ids: [PORT.pitch] })).toEqual({ refused: 'There is nothing to paste. Copy one or more blocks first.' });
     const without = { ...project, blockTypes: undefined };
-    expect(edit.pasteBlocks(without, { from: project, ids: [BLOCK.filter], parent: BLOCK.exec })).toEqual({ refused: 'A type that the copied blocks use is not there any more. Copy them again.' });
+    expect(edit.pasteBlocks(without, { from: project, ids: [BLOCK.filter], parent: BLOCK.exec })).toEqual({ refused: 'A type, or a value of an enumeration, that the copied blocks use is not there any more. Copy them again.' });
     expect(blocksOf(project)).toHaveLength(4);
   });
 });

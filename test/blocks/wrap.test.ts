@@ -233,4 +233,71 @@ describe('blocks put into a new parent', () => {
     // Both happen often, so that the run has looked at something.
     expect([done > 60, refused > 5]).toEqual([true, true]);
   });
+
+  it('names a few of many blocks that have to go with them', () => {
+    const m = new Model();
+    const exec = m.block('exec', undefined, 'parent');
+    const ids = Array.from({ length: 9 }, (_, i) => m.block(`b${i}`, exec));
+    ids.slice(1).forEach((id, i) => m.join(m.out(ids[i], 'y'), m.in(id, 'x')));
+    const r = edit.wrapBlocks(m.project, [ids[0], ids[8]], 'nav', m.source);
+    expect(r).toEqual({ refused: 'b1, b2, b3, b4, b5 and 2 more read from the selected blocks and feed them. Select them too.' });
+  });
+
+  it('refuses where a value that is handed on comes a step later', () => {
+    const m = new Model();
+    const exec = m.block('exec', undefined, 'parent');
+    m.ok(edit.setRate(m.project, exec, 100));
+    const [hold, src] = [m.block('hold', exec), m.block('src', exec)];
+    const s = m.out(src, 's');
+    const [a, late, w] = [m.in(hold, 'a'), m.in(hold, 'late'), m.out(hold, 'w')];
+    m.ok(edit.setPort(m.project, w, { passesOn: a }));
+    m.join(s, a);
+    m.join(w, late, { delayed: true });
+    // hold runs first. So `late` has the value of one step before, and behind a new in port it would be of two steps before.
+    m.ok(edit.setOrder(m.project, hold, 1));
+    m.ok(edit.setOrder(m.project, src, 2));
+    expect(edit.wrapBlocks(m.project, [hold], 'nav', m.source)).toMatchObject({ refused: expect.stringContaining('would change the order') as string });
+    // With both inside, nothing crosses the edge.
+    expect(edit.wrapBlocks(m.project, [hold, src], 'nav', m.source)).toHaveProperty('project');
+  });
+});
+
+describe('a block that moves', () => {
+  const model = () => {
+    const m = new Model();
+    const exec = m.block('exec', undefined, 'parent');
+    m.ok(edit.setRate(m.project, exec, 100));
+    const slow = m.block('slow', exec, 'parent');
+    m.ok(edit.setRate(m.project, slow, 25, 3));
+    return { m, exec, slow };
+  };
+  const told = (m: Model, id: string, to?: string) => { const r = edit.moveBlock(m.project, id, to); return 'refused' in r ? [r.refused] : (r.gone ?? []).map((g) => g.text); };
+
+  it('says which rate it gets from its new parent, and when it runs first', () => {
+    const { m, exec, slow } = model();
+    const inner = m.block('inner', exec, 'parent');
+    m.block('leaf', inner);
+    expect(told(m, inner, slow)).toEqual(['Block inner runs at 25 Hz there, and ran at 100 Hz before. So does what is inside it without a rate of its own.', 'Block inner runs for the first time 20 ms after the start there, and not 0 ms.']);
+    expect(told(m, inner)).toEqual(['Block inner has no rate there, and ran at 100 Hz before. So does what is inside it without a rate of its own.']);
+  });
+
+  it('says that its rate does not fit there, and nothing where all stays', () => {
+    const { m, exec, slow } = model();
+    const fast = m.block('fast', exec);
+    m.ok(edit.setRate(m.project, fast, 50));
+    expect(told(m, fast, slow)[0]).toBe('Block fast cannot run at 50 Hz there: the rate of the block around it, 25 Hz, is no whole multiple of that.');
+    expect(told(m, fast, m.block('beside', exec, 'parent'))).toEqual([]);
+  });
+
+  it('says of which step the others read, where a loop ends with it', () => {
+    const { m, exec, slow } = model();
+    const [a, b, c] = ['a', 'b', 'c'].map((name) => m.block(name, exec)).sort();
+    // a reads from c, c from b, and b from a: a circle without a delay, so the lowest ID begins.
+    const [out, into] = [[a, b, c].map((id) => m.out(id, 'y')), [a, b, c].map((id) => m.in(id, 'x'))];
+    m.join(out[2], into[0]);
+    m.join(out[1], into[2]);
+    m.join(out[0], into[1]);
+    const name = (id: string) => blockById(m.project, id)!.name;
+    expect(told(m, b, slow)).toContain(`${name(a)}.x reads ${name(c)}.y of the same step there, and not of the step before.`);
+  });
 });
