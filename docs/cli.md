@@ -151,7 +151,7 @@ Write the files, and check them in with your code:
 icd-workbench blocks generate icd --out gen
 ```
 
-A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: take the files of one side, `generated.json` too, and generate them again. It writes only below `--out`:
+A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: take the files of one side, `generated.json` too, and generate them again. With Bazel, `--out` is a folder below the one with `MODULE.bazel`, as Bazel refuses the include path of these libraries at the root of a workspace. Hand code is in packages of its own, outside `--out`. It writes only below `--out`:
 
 | In the folder | What the run does |
 |---|---|
