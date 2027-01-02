@@ -8,7 +8,7 @@ import { Editing } from '../readOnly/Editing';
 import { Columns, Panel } from '../ui';
 import { applied, leaving } from '../../lib/openEdits';
 import { useChanged, useUnapplied } from '../Unapplied';
-import { newlyWrong } from './breaks';
+import { beginsOtherwise, newlyWrong } from './breaks';
 import { Choice, Field, TypeFields, type Act } from './Fields';
 import { inPlace, stepped } from './order';
 import { Entry } from './Parts';
@@ -162,7 +162,7 @@ function OneType({ project, type, act, onRemove }: { project: Project; type: Blo
   const set = (said: string, change: Partial<BlockType>) => {
     const before = current();
     const refused = act(said, (p) => setBlockType(p, { id: type.id, name: typeById(p, type.id)?.name ?? type.name, kind: type.kind, ...change }));
-    if (refused === undefined) setBroke({ of: current(), texts: newlyWrong(before, current()) });
+    if (refused === undefined) setBroke({ of: current(), texts: [...beginsOtherwise(before, current(), type.id), ...newlyWrong(before, current())] });
     return refused;
   };
   const texts = broke?.of === project ? broke.texts : [];
@@ -172,7 +172,7 @@ function OneType({ project, type, act, onRemove }: { project: Project; type: Blo
       <Panel title={title}>
         {texts.length > 0 && (
           <div className="callout warn" role="alert">
-            This change breaks something. Undo takes it back.
+            This change breaks something, or changes what the program does. Undo takes it back.
             <ul>{texts.slice(0, 8).map((text) => <li key={text}>{text}</li>)}{texts.length > 8 && <li>And {texts.length - 8} more. Checks has all.</li>}</ul>
           </div>
         )}

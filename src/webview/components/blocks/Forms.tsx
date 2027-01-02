@@ -87,8 +87,8 @@ export function ConfirmRemoval({ removal, again, onDo, onClose }: { removal: Rem
   return (
     <Box title={removal.title} alert onClose={onClose}>
       {again && <p className="bk-why" role="alert">The project has changed since this was shown. Look at it again.</p>}
-      <p>This goes with it:</p>
-      <ul>{removal.gone.map((g) => <li key={`${g.what} ${g.id}`}>{g.text}</li>)}</ul>
+      <p>This goes, or changes, with it:</p>
+      <ul>{removal.gone.map((g, i) => <li key={i}>{g.text}</li>)}</ul>
       {removal.blocks && <RequirementsLost blocks={removal.blocks} />}
       <div className="row">
         <Editing><button type="button" className="btn danger" onClick={onDo}>{removal.button}</button></Editing>
@@ -174,7 +174,7 @@ export function MoveTo({ name, places, preview, onDo, onClose }: {
         <>
           <form onSubmit={submit}>
             <Editing><label>To <select name="first" value={to} onChange={(e) => { setTo(e.target.value); setRefused(undefined); }}>{places.map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}</select></label></Editing>
-            {!!now?.gone.length && <><p>This goes with the move:</p><ul>{now.gone.map((g) => <li key={`${g.what} ${g.id}`}>{g.text}</li>)}</ul></>}
+            {!!now?.gone.length && <><p>This goes, or changes, with the move:</p><ul>{now.gone.map((g, i) => <li key={i}>{g.text}</li>)}</ul></>}
             <div className="row"><Editing><button type="submit" className="btn primary">Move</button></Editing></div>
           </form>
         </>
