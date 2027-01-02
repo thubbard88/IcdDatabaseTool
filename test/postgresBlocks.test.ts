@@ -127,6 +127,43 @@ describe.each(servers)('software as blocks, on %s', (engine, start) => {
     expect(after.filter((x, i) => x.by !== before[i].by).map((x) => x.name)).toEqual(['blocks']);
   });
 
+  /** Each in a database and in a folder, where the one saves first and the other knows nothing of it. */
+  const removed = (id: string): Edit => (p) => ({ ...p, blocks: p.blocks!.filter((b) => b.id !== id) });
+  const noType = (id: string): Edit => (p) => ({ ...p, blockTypes: p.blockTypes!.filter((t) => t.id !== id) });
+  const line: Edit = block(BLOCK.monitor, (b) => { b.ports[0].from = PORT.navState; });
+  it.each<[string, Edit, Edit]>([
+    ['one removes a block, one changes it', removed(BLOCK.monitor), described(BLOCK.monitor, 'mine')],
+    ['one changes a block, one removes it', described(BLOCK.monitor, 'theirs'), removed(BLOCK.monitor)],
+    ['one removes a block, one draws a line from it', removed(BLOCK.filter), line],
+    ['both remove one', removed(BLOCK.monitor), removed(BLOCK.monitor)],
+    ['one removes a block, one changes another', removed(BLOCK.modes), described(BLOCK.exec, 'mine')],
+    ['one removes a type, one changes it', noType(TYPE.mode), (p) => ({ ...p, blockTypes: p.blockTypes!.map((t) => (t.id === TYPE.mode ? { ...t, description: 'mine' } : t)) })],
+    ['one removes a block, one moves it', removed(BLOCK.filter), moved(BLOCK.filter, 900)],
+    ['both change one value', described(BLOCK.exec, 'theirs'), described(BLOCK.exec, 'mine')],
+    ['one takes all out, one changes one', without, described(BLOCK.exec, 'mine')],
+  ])('give the same answer in a database as in a folder: %s', async (_what, first, second) => {
+    const dir = mkdtempSync(join(tmpdir(), 'icd-blocks-'));
+    tidy.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+    const name = fresh();
+    const answers = [];
+    for (const r of [() => open(name), () => checked(jsonRepository(dir))]) {
+      await r().save(full, EMPTY);
+      const at = (await r().load())!;
+      const answer = [];
+      for (const edit of [first, second]) {
+        const mine = edit(at.project);
+        answer.push(await r().change!((now) => {
+          const how = together(at.project, mine, now.project);
+          if ('asks' in how) throw new Error(`It asks: ${how.asks.map((x) => changeId(x)).join()} ${how.why.join()}`);
+          return how.project;
+        }, { base: at.revision, known: at.project }).then(() => 'stored', (e: Error) => e.message));
+      }
+      answers.push([...answer, toFiles((await r().load())!.project)]);
+    }
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0][0]).toBe('stored');
+  });
+
   it('have who last changed each in a row of its own, and a block that is only moved has nobody', async () => {
     const name = fresh();
     await open(name).save(full, EMPTY);
