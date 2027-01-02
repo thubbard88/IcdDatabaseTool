@@ -148,3 +148,102 @@ describe('a drawing that is too large to be read as a whole', () => {
     act(() => { window.innerHeight = 768; });
   });
 });
+
+describe('a drag that is broken off', () => {
+  /** Holds dot a 30 to the right of where it was. */
+  const held = () => {
+    const c = calls();
+    const shown = render(<Dots {...c} />);
+    const frame = screen.getByRole('group', { name: 'Dots' });
+    frame.setPointerCapture = () => {};
+    pointer(thing('a'), 'pointerdown', 20);
+    pointer(thing('a'), 'pointermove', 50);
+    expect(c.onDrag).toHaveBeenLastCalledWith({ ids: ['a', 'b'], dx: 30, dy: 0 });
+    return { ...c, ...shown, frame };
+  };
+  const end = (frame: HTMLElement, id: string) => frame.querySelector(`[data-item="${id}-end"]`)!;
+  const broken = (c: ReturnType<typeof held>) => {
+    expect(c.onDrag).toHaveBeenLastCalledWith(undefined);
+    pointer(thing('a'), 'pointermove', 70);
+    pointer(thing('a'), 'pointerup', 70, 0);
+    fireEvent.click(thing('a'));
+    expect(c.onDrag).toHaveBeenLastCalledWith(undefined);
+    expect(c.onDrop).not.toHaveBeenCalled();
+    expect(c.onSelect).not.toHaveBeenCalled();
+  };
+
+  it('is put back by Escape, wherever the keyboard is, and letting go then sets nothing down', () => {
+    const c = held();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    broken(c);
+  });
+
+  it('is put back by a second button, which opens no menu', () => {
+    const c = held();
+    pointer(thing('a'), 'pointermove', 55, 3);
+    broken(c);
+    const d = (cleanup(), held());
+    fireEvent.contextMenu(thing('a'));
+    expect(d.onMenu).not.toHaveBeenCalled();
+    broken(d);
+  });
+
+  it('is put back when the button was let go where nobody saw it, and when the drawing goes away', () => {
+    const c = held();
+    pointer(thing('a'), 'pointermove', 60, 0);
+    broken(c);
+    const d = (cleanup(), held());
+    d.unmount();
+    expect(d.onDrag).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('ends a line by Escape, and joins nothing when it is let go', () => {
+    const c = calls();
+    render(<Dots {...c} />);
+    const frame = screen.getByRole('group', { name: 'Dots' });
+    pointer(end(frame, 'a'), 'pointerdown', 20);
+    pointer(end(frame, 'b'), 'pointermove', 80);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(frame.querySelector('.cv-rubber')).toBeNull();
+    pointer(end(frame, 'b'), 'pointerup', 80, 0);
+    expect(c.onJoin).not.toHaveBeenCalled();
+  });
+
+  it('takes no keys for a move that the pointer makes', () => {
+    const c = held();
+    expect(screen.queryByText(/^Moving\./)).toBeNull();
+    fireEvent.keyDown(thing('a'), { key: 'Enter' });
+    expect(c.onDrop).not.toHaveBeenCalled();
+    pointer(thing('a'), 'pointerup', 50, 0);
+    expect(c.onDrop).toHaveBeenCalledExactlyOnceWith({ ids: ['a', 'b'], dx: 30, dy: 0 });
+  });
+
+  it('follows the pointer also when the drawing is scrolled under it', () => {
+    const c = held();
+    c.frame.querySelector('svg')!.getBoundingClientRect = () => ({ left: -100, top: 0 }) as DOMRect;
+    pointer(thing('a'), 'pointermove', 60);
+    expect(c.onDrag).toHaveBeenLastCalledWith({ ids: ['a', 'b'], dx: 140, dy: 0 });
+  });
+});
+
+describe('the view', () => {
+  it('grows to the right while something moves there, so that it is not cut off, and does not shift', () => {
+    function Wide() {
+      const [dx, setDx] = useState(0);
+      return <Canvas bounds={{ x: -dx, y: 0, w: 100 + 2 * dx, h: 60 }} label="Dots" hint="" keys={['dot a']} onSelect={() => {}} movedWith={(id) => [id]} onDrag={(m) => setDx(m?.dx ?? 0)}>{() => dot('a', 20, true)}</Canvas>;
+    }
+    render(<Wide />);
+    fireEvent.keyDown(thing('a'), { key: 'm' });
+    fireEvent.keyDown(thing('a'), { key: 'ArrowRight', shiftKey: true });
+    expect(screen.getByRole('group', { name: 'Dots' }).querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 150 60');
+  });
+
+  it('stays over the same part of the drawing when that begins further to the left', () => {
+    const at = (x: number) => <Canvas bounds={{ x, y: 0, w: 2000, h: 60 }} label="Dots" hint="" keys={[]} onSelect={() => {}}>{() => null}</Canvas>;
+    const { rerender } = render(at(0));
+    const frame = screen.getByRole('group', { name: 'Dots' });
+    frame.scrollLeft = 50;
+    rerender(at(-90));
+    expect(frame.scrollLeft).toBe(140);
+  });
+});
