@@ -6,7 +6,7 @@ import { glueOf } from '../../src/core/blocks/generate/glue';
 import { headerOf } from '../../src/core/blocks/generate/header';
 import { runChecks } from '../../src/core/checks';
 import { missingParts } from '../../src/core/targets';
-import { block, blockId, in_, of, opaque, out, portId, program, signature, typeId } from './generate/programs';
+import { block, blockId, in_, of, opaque, out, portId, program, signature, struct, typeId } from './generate/programs';
 
 /** The rules of call ports, and what a call line does not change. A made-up program: `exec` with class blocks and callers. */
 
@@ -138,6 +138,26 @@ describe('a circle of calls', () => {
     const start = performance.now();
     expect(callCircles(p)[0]).toHaveLength(2000);
     expect(performance.now() - start).toBeLessThan(10000);
+  });
+});
+
+describe('the signatures of the two ends of a call line', () => {
+  it('differ by direction, unit, length, result and the name of a struct, each said once, and the caller is not generated', () => {
+    const types = [struct(1, 'Wind', [['speed', of('double')]]), struct(2, 'Gust', [['speed', of('double')]])];
+    const one = signature([['count', of('int32'), 'in']], of('bool'));
+    const wind = (n: number) => signature([['wind', of(typeId(n)), 'in']]);
+    const pairs: [typeof one, typeof one, string][] = [
+      [signature([['count', of('int32'), 'out']], of('bool')), one, 'Parameter 1. Direction: out and in.'],
+      [signature([['count', of('int32', { unit: 'ft' }), 'in']], of('bool')), one, 'Parameter 1. Unit: ft and no unit.'],
+      [signature([['count', of('int32', { length: 3 }), 'in']], of('bool')), signature([['count', of('int32', { length: 4 }), 'in']], of('bool')), 'Parameter 1. Length: 3 and 4.'],
+      [signature([['count', of('int32'), 'in']], of('uint8')), one, 'Result. Type: uint8 and bool.'],
+      [wind(1), wind(2), 'Parameter 1. Struct: Wind and Gust.'],
+    ];
+    for (const [from, to, what] of pairs) {
+      const p = program([exec(), server(2, 'horn', [in_('beep', undefined, { call: to })]), client(3, 'user', [out('beep', undefined, { call: from, calls: portId(2, 1) })])], types);
+      expect(runChecks(p).findings.filter((f) => /^block-(call|line|type)/.test(f.rule)).map((f) => f.text)).toEqual([`The line from user.beep to horn.beep has ends that differ. ${what} Make both ends the same.`]);
+      expect(why(p, 3)).toContain(what);
+    }
   });
 });
 
