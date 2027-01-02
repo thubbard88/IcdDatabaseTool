@@ -1,80 +1,105 @@
-import type { Condition } from '../../../src/core/blocks/chart/condition';
-import { parseCondition } from '../../../src/core/blocks/chart/parse';
 import type { PortValues } from '../../../src/core/blocks/chart/step';
-import type { Chart, ChartTransition } from '../../../src/core/blocks/chart/types';
+import type { Chart, ChartAction, ChartTransition } from '../../../src/core/blocks/chart/types';
 
 /**
- * A second interpreter, written by the reviewer from the rules of the design page and not from step.ts. It is slow on purpose:
- * it keeps no counters, but looks back at all in ports since a state was entered. It takes only the parser from the program.
- * Times are given as [n, d], which is n / d steps, so that nothing is rounded.
+ * A chart a second time, written from the numbered rules in docs/design/software-blocks-charts.md by somebody who had not read
+ * step.ts. It shares nothing with src/core/blocks: conditions are built here and not parsed, and times are whole microseconds.
+ * So a fault in step.ts, in the parser or in the rounding shows as a difference.
  */
-export function secondRun(chart: Chart, rows: PortValues[], stepsOf: (seconds: number) => [number, number]) {
+const UNIT = { sec: 1_000_000, msec: 1_000, usec: 1 };
+type Order = '<' | '<=' | '>' | '>=';
+interface Time { time: number; unit: keyof typeof UNIT }
+export type Term =
+  | { is: 'port'; port: string }
+  | { is: 'compare'; port: string; sign: Order | '==' | '!='; with: number | string }
+  | { is: 'not'; of: Term }
+  | { is: 'and' | 'or'; of: [Term, Term] }
+  | { is: 'after' } & Time
+  | { is: 'duration'; of: Term; sign: Order } & Time;
+
+/** The term in the language of section 4. */
+export function written(t: Term): string {
+  switch (t.is) {
+    case 'port': return t.port;
+    case 'compare': return `${t.port} ${t.sign} ${t.with}`;
+    case 'not': return `!(${written(t.of)})`;
+    case 'and': return `(${written(t.of[0])}) && (${written(t.of[1])})`;
+    case 'or': return `(${written(t.of[0])}) || (${written(t.of[1])})`;
+    case 'after': return `after(${t.time}, ${t.unit})`;
+    case 'duration': return `duration(${written(t.of)}, ${t.unit}) ${t.sign} ${t.time}`;
+  }
+}
+
+const compare = (a: number, sign: string, b: number) =>
+  sign === '==' ? a === b : sign === '!=' ? a !== b : sign === '<' ? a < b : sign === '<=' ? a <= b : sign === '>' ? a > b : a >= b;
+
+/** The path of the active leaf and the out ports after each step, and the transition that was taken. `terms` has the condition of each transition, by its ID. */
+export function runByRules(chart: Chart, terms: Record<string, Term | undefined>, rows: PortValues[], dtMicroseconds: number) {
   const state = (id: string) => chart.states.find((s) => s.id === id)!;
-  const up = (id: string): string[] => { const { outer } = state(id); return outer === undefined ? [id] : [id, ...up(outer)]; };
-  const port = (name: string) => chart.ports.find((p) => p.name === name)!;
-  const entered = new Map<string, number>();
-  const outputs: PortValues = {};
-  for (const p of chart.ports) if (p.direction === 'out') outputs[p.name] = p.type === 'boolean' ? false : 0;
+  const path = (id: string): string[] => { const { outer } = state(id); return outer === undefined ? [id] : [...path(outer), id]; };
+  const inner = (t: ChartTransition) => t.from !== t.to && path(t.to).includes(t.from);
+  const typeOf = (port: string) => chart.ports.find((p) => p.name === port)!.type;
+  const asType = (port: string, n: number) => (typeOf(port) === 'float32' ? Math.fround(n) : n);
 
-  const number = (c: Condition, row: PortValues) => Math.fround(c.kind === 'name' ? row[c.name] as number : (c as { value: number }).value);
-  /** Whether a condition is true at step k, for a state that was entered at step `from`. */
-  const holds = (c: Condition, k: number, from: number): boolean => {
-    if (c.kind === 'name') return rows[k][c.name] as boolean;
-    if (c.kind === 'boolean') return c.value;
-    if (c.kind === 'not') return !holds(c.of, k, from);
-    if (c.kind === 'and' || c.kind === 'or') {
-      const sides = [c.left, c.right].map((x) => holds(x, k, from));
-      return sides.filter(Boolean).length >= (c.kind === 'and' ? 2 : 1);
-    }
-    if (c.kind === 'compare') {
-      const [a, b] = [number(c.left, rows[k]), number(c.right, rows[k])];
-      const less = a < b, same = a === b, more = a > b;
-      return { '<': less, '<=': less || same, '==': same, '!=': !same, '>=': more || same, '>': more }[c.op];
-    }
-    if (c.kind === 'number') throw new Error('not a condition');
-    const time = c as Extract<Condition, { kind: 'duration' | 'after' }>;
-    const [n, d] = stepsOf(time.seconds);
-    if (time.kind === 'after') return (k - from) * d >= n;
-    const { of, op } = time;
-    let first = k + 1;
-    while (first > from && holds(of, first - 1, from)) first--;
-    const passed = Math.max(0, k - first) * d;
-    return { '<': passed < n, '<=': passed <= n, '>=': passed >= n, '>': passed > n }[op];
-  };
+  const out: PortValues = Object.fromEntries(chart.ports.filter((p) => p.direction === 'out').map((p) => [p.name, p.type === 'boolean' ? false : 0])); // R16
+  const active: string[] = [];
+  const enteredAt = new Map<string, number>();
+  /** For each duration of an active state, the step at which its condition became true (R18, R20). */
+  const trueFrom = new Map<Term, number>();
 
-  let leaf = '';
-  return rows.map((row, k) => {
-    const act = (id: string, when: 'entry' | 'during' | 'exit') => {
-      for (const { port: to, value } of state(id)[when] ?? []) {
-        const raw = value === 'true' ? true : value === 'false' ? false : value in row ? row[value] : Number(value);
-        outputs[to] = port(to).type === 'float32' ? Math.fround(raw as number) : raw;
+  return rows.map((given, now) => {
+    const row: PortValues = Object.fromEntries(Object.entries(given).map(([port, v]) => [port, typeof v === 'number' ? asType(port, v) : v])); // R23
+    let taken: string | undefined;
+    const holds = (t: Term, source: string): boolean => {
+      switch (t.is) {
+        case 'port': return row[t.port] as boolean;
+        case 'compare': return compare(row[t.port] as number, t.sign, typeof t.with === 'string' ? row[t.with] as number : asType(t.port, t.with)); // R23, R25
+        case 'not': return !holds(t.of, source);
+        case 'and': return holds(t.of[0], source) && holds(t.of[1], source);
+        case 'or': return holds(t.of[0], source) || holds(t.of[1], source);
+        case 'after': return (now - enteredAt.get(source)!) * dtMicroseconds >= t.time * UNIT[t.unit]; // R17
+        case 'duration': return compare((now - (trueFrom.get(t) ?? now)) * dtMicroseconds, t.sign, t.time * UNIT[t.unit]); // R18
       }
     };
-    /** Enters what is missing above `id`, then `id`, then goes down the default transitions. */
-    const goIn = (id: string) => {
-      for (const s of up(id).reverse()) if (!entered.has(s)) { entered.set(s, k); act(s, 'entry'); }
-      const { start } = state(id);
-      if (start === undefined) leaf = id; else goIn(start);
+    const durations = (t: Term | undefined): (Term & { is: 'duration' })[] =>
+      !t ? [] : t.is === 'duration' ? [t] : t.is === 'not' ? durations(t.of) : t.is === 'and' || t.is === 'or' ? t.of.flatMap(durations) : [];
+    const ofState = (id: string) => chart.transitions.filter((t) => t.from === id).flatMap((t) => durations(terms[t.id]));
+    const count = (id: string) => { // R19
+      for (const d of ofState(id)) if (!holds(d.of, id)) trueFrom.delete(d); else if (!trueFrom.has(d)) trueFrom.set(d, now);
     };
-    if (k === 0) goIn(chart.start!);
+    const act = (list: ChartAction[] | undefined) => { // R15
+      for (const { port, value } of list ?? []) out[port] = value === 'true' ? true : value === 'false' ? false : value in row ? row[value] : asType(port, Number(value));
+    };
+    const enter = (id: string) => { active.push(id); enteredAt.set(id, now); count(id); act(state(id).entry); };
+    const enterDefaults = (first: string | undefined) => { for (let id = first; id !== undefined; id = state(id).start) enter(id); }; // R3
+    const leaveTo = (stays: number) => { // R11: from inside out
+      while (active.length > stays) { const id = active.pop()!; act(state(id).exit); for (const d of ofState(id)) trueFrom.delete(d); }
+    };
+    const take = (t: ChartTransition) => {
+      taken = t.id;
+      const [from, to] = [path(t.from), path(t.to)];
+      let stays = 0; // R12: how many states hold both
+      while (stays < from.length && from[stays] === to[stays]) stays += 1;
+      if (t.from === t.to) stays -= 1; // R13. Between a state and one inside it, the outer one stays (R14).
+      leaveTo(stays);
+      to.slice(stays).forEach(enter);
+      enterDefaults(state(t.to).start);
+    };
+    const firstTrue = (id: string, sort: boolean) => chart.transitions
+      .filter((t) => t.from === id && inner(t) === sort).sort((a, b) => a.order - b.order)
+      .find((t) => { const term = terms[t.id]; return !term || holds(term, id); }); // R9
+
+    if (now === 0) enterDefaults(chart.start); // R2
     else {
-      // R5 as a plan of the whole step, written out before anything is done: for each active state from outside in, the
-      // transitions that leave it, its during actions, its inner transitions.
-      const inside = (t: ChartTransition) => t.to !== t.from && up(t.to).includes(t.from);
-      const ofState = (id: string, sort: boolean) => chart.transitions.filter((t) => t.from === id && inside(t) === sort).sort((a, b) => a.order - b.order);
-      const plan = up(leaf).reverse().flatMap((id): (string | ChartTransition)[] => [...ofState(id, false), id, ...ofState(id, true)]);
-      const isTrue = (t: ChartTransition) => { const r = parseCondition(t.condition, chart.ports); return 'value' in r && holds(r.value, k, entered.get(t.from)!); };
-      // R6: the plan ends at the first true transition.
-      const end = plan.findIndex((x) => typeof x !== 'string' && isTrue(x));
-      for (const x of end < 0 ? plan : plan.slice(0, end)) if (typeof x === 'string') act(x, 'during');
-      if (end >= 0) {
-        const { from, to } = plan[end] as ChartTransition;
-        // R12 to R14: what holds both ends stays. Of a state and one inside it, the outer one stays. To itself, it is left.
-        const stays = to === from ? up(from).slice(1) : up(from).filter((s) => up(to).includes(s));
-        for (const s of up(leaf)) if (!stays.includes(s)) { act(s, 'exit'); entered.delete(s); }
-        goIn(to);
+      active.forEach(count);
+      for (const id of [...active]) { // R5
+        const leaving = firstTrue(id, false);
+        if (leaving) { take(leaving); break; }
+        act(state(id).during);
+        const inside = firstTrue(id, true);
+        if (inside) { take(inside); break; }
       }
     }
-    return { active: up(leaf).reverse(), outputs: { ...outputs } };
+    return { active: [...active], outputs: { ...out }, taken };
   });
 }
