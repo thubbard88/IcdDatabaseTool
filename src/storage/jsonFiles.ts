@@ -306,8 +306,8 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
       if (own && isObj(value) && !('sum' in value)) {
         const laid = (x: unknown) => own.p.format?.(own.name, x) ?? write(x);
         const like = laid(likeStored(value, now));
-        // What a Git merge left in the places of blocks is read, but not kept.
-        return [name, like === laid(now) && (name !== PLACES_FILE || isJson(old)) ? old : like];
+        // What a Git merge left in the places of blocks is read, but not kept, and neither is a place that could not be read.
+        return [name, like === laid(now) && (name !== PLACES_FILE || (isJson(old) && !(now as Obj).partly)) ? old : like];
       }
       if (name === PEOPLE_FILE) {
         // Places without a mark are no reason to write. What a Git merge left in the file is read, but not kept.

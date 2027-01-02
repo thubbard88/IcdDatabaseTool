@@ -64,6 +64,26 @@ describe('the files', () => {
     expect(blocksInOrder(other).blocks).toEqual(full.blocks);
     expect(blocksInOrder(full)).toBe(full);
   });
+  it('keep what this version does not know, in every record and every place', async () => {
+    let n = 0;
+    const keep = new Set(['at', 'units', 'from']);
+    const more = (v: unknown): unknown => (Array.isArray(v) ? v.map(more) : typeof v === 'object' && v !== null ? { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keep.has(k) ? x : more(x)])), [`later${n++}`]: { deep: [0, false, '', []] } } : v);
+    const files = Object.fromEntries(Object.entries(toFiles(full)).map(([name, text]) => [name, /^(blocks|block-types)\//.test(name) ? JSON.stringify(more(JSON.parse(text))) : name === 'block-places.json' ? text.replaceAll(' }', ', "width": 90 }') : text]));
+    const dir = mkdtempSync(join(tmpdir(), 'icd-blocks-'));
+    try {
+      const repo = checked(jsonRepository(dir));
+      await repo.save(full, EMPTY);
+      for (const [name, text] of Object.entries(files)) if (SOFTWARE.test(name)) writeFileSync(join(dir, name), text);
+      const got = (await repo.load())!;
+      const edited = { ...got.project, blocks: got.project.blocks!.map((b) => ({ ...b, description: 'x' })), blockTypes: got.project.blockTypes!.map((t) => ({ ...t, description: 'x' })), blockPlaces: got.project.blockPlaces!.map((x, i) => (i ? { ...x, at: {} } : x)) } as Project;
+      await repo.save(commit(edited), got.revision);
+      const after = readFolder(dir);
+      const text = Object.entries(after).filter(([name]) => SOFTWARE.test(name) && !name.startsWith('committed/')).map(([, t]) => t).join('');
+      expect(n).toBeGreaterThan(30);
+      expect(Array.from({ length: n }, (_, i) => `"later${i}":`).filter((k) => !text.includes(k))).toEqual([]);
+      expect(after['block-places.json'].match(/"width": 90/g)).toHaveLength(2);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('give back random software to the byte', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const p = { ...clean, ...randomSoftware(seed) } as Project;
@@ -113,6 +133,29 @@ describe('the places', () => {
     expect(placeOf(JSON.stringify({ [key]: { x: 7, y: 8 } }, null, 2))).toEqual({ x: 7, y: 8 });
     // What can be read is kept.
     expect(read(text.replace('"x": 40', '"x": "far"'))![0].at).toEqual({ [BLOCK.monitor]: blockPlaces()[0].at[BLOCK.monitor] });
+  });
+});
+
+describe('places that could not be read', () => {
+  it('are written properly by the next save, as the warning says', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'icd-blocks-'));
+    try {
+      const file = join(dir, 'block-places.json');
+      await checked(jsonRepository(dir)).save(full, EMPTY);
+      writeFileSync(file, readFileSync(file, 'utf8').replace('"x": 40', '"x": "far"'));
+      const got = (await checked(jsonRepository(dir)).load())!;
+      expect(got.warning).toMatch(/block-places\.json could not be read in full/);
+      await checked(jsonRepository(dir)).save({ ...got.project, commitDraft: 'Something else' }, got.revision);
+      expect(readFileSync(file, 'utf8')).not.toContain('far');
+      expect((await checked(jsonRepository(dir)).load())!.warning).toBeUndefined();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('do not take longer the more there are in one block', () => {
+    const at = (count: number) => toFiles({ ...full, blockPlaces: [{ id: BLOCK.exec, at: Object.fromEntries(Array.from({ length: count }, (_, i) => [`ICD-BLK-${100000 + i}`, { x: i, y: 1 }])) }] } as Project)['block-places.json'];
+    const files = { ...toFiles(full), 'block-places.json': at(20_000) };
+    const start = performance.now();
+    expect(Object.keys(fromFiles(files).blockPlaces![0].at)).toHaveLength(20_000);
+    expect(performance.now() - start).toBeLessThan(10_000);
   });
 });
 

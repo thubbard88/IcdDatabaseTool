@@ -163,7 +163,7 @@ const isKey = (k: string) => /^[^/]+\/[^/]+$/.test(k);
 export function readPlaces(text: string): PlacesRead {
   const places: Record<string, unknown> = {};
   let partly = false;
-  const take = (k: string, v: unknown) => { if (k === END && v === null) return; if (isKey(k) && isPlace(v)) places[k] = { x: v.x, y: v.y }; else partly = true; };
+  const take = (k: string, v: unknown) => { if (k === END && v === null) return; if (isKey(k) && isPlace(v)) places[k] = v; else partly = true; };
   const plain = text.replace(/^\uFEFF/, '');
   let key: string | undefined;
   for (const line of plain.split('\n').map((x) => x.trim())) {
@@ -207,10 +207,10 @@ export const BLOCK_PLACES: RecordsPlace = {
 
   read(held) {
     const { places, partly } = (held[0]?.value ?? { places: {} }) as PlacesRead;
-    const by = new Map<string, Record<string, unknown>>();
-    for (const k of Object.keys(places).sort()) { const [id, box] = k.split('/'); by.set(id, { ...by.get(id), [box]: places[k] }); }
+    const by = new Map<string, [string, unknown][]>();
+    for (const k of Object.keys(places).sort()) { const [id, box] = k.split('/'); const held = by.get(id); if (held) held.push([box, places[k]]); else by.set(id, [[box, places[k]]]); }
     return {
-      design: by.size ? { blockPlaces: [...by].map(([id, at]) => ({ id, at })) } : {}, marks: {},
+      design: by.size ? { blockPlaces: [...by].map(([id, at]) => ({ id, at: Object.fromEntries(at) })) } : {}, marks: {},
       warnings: partly ? [`${PLACES_FILE} could not be read in full. It says only where the blocks are drawn. Those without a place are arranged anew, and the next save writes the file properly.`] : [],
       where: (_key, path) => `${PLACES_FILE}${path && ` at ${path}`}`,
     };
