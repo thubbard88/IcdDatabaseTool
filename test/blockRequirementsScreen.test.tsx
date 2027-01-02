@@ -1,9 +1,13 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blockById } from '../src/core/blocks/find';
 import { readRequirements } from '../src/core/requirementsList/list';
 import type { RequirementRead } from '../src/core/requirementsList/report';
 import type { Project, SoftwareBlock } from '../src/core/model/types';
+import { readRequirementFiles } from '../src/storage/requirementFiles';
 import { Shell } from '../src/webview/App';
 import { RequirementsLost } from '../src/webview/components/blocks/requirements/RequirementsLost';
 import { keepRequirementFiles } from '../src/webview/model/requirementFiles';
@@ -207,5 +211,49 @@ describe('what a removal takes from requirements', () => {
     expect(screen.getAllByRole('listitem').map((x) => x.textContent)).toEqual(['The low-level requirement LLR-1 loses its owner.', 'The high-level requirement HLR-1 is allocated to no block any more.']);
     cleanup();
     expect(show([BLOCK.monitor], two).container.textContent).toBe('');
+  });
+});
+
+describe('a setting that somebody else has a part in', () => {
+  const OUT = ['/etc/all.csv', '../other/low.sdoc', 'C:\\data\\low.csv'];
+  const field = () => main().getByRole('textbox', { name: /^Files to read/ }) as HTMLTextAreaElement;
+  it('refuses a pattern outside the project folder at the field, in the words of the reader', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'icd-pattern-'));
+    try {
+      open('#/requirements?tab=blocks');
+      const before = store.project;
+      for (const bad of OUT) {
+        const said = (await readRequirementFiles(folder, { requirementFiles: [bad] })).problems.map((x) => x.text);
+        expect(said).toHaveLength(1);
+        type('Files to read', `requirements/low.sdoc\n${bad}`);
+        click('Apply');
+        expect(store.project).toBe(before);
+        expect(field().getAttribute('aria-invalid')).toBe('true');
+        expect(document.getElementById(field().getAttribute('aria-describedby')!.split(' ')[0])!.textContent).toBe(said[0]);
+        expect(document.activeElement).toBe(field());
+        expect(field().value).toContain(bad);
+      }
+      type('Files to read', 'requirements');
+      expect(field().getAttribute('aria-invalid')).toBe('false');
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+  });
+
+  it('says it also of a pattern that came with the project, as text, and lets the rest be changed', () => {
+    const bad = '../<img src=x onerror=alert(1)>';
+    const p = withBlocks();
+    open('#/requirements?tab=blocks', { ...p, blockSettings: { ...p.blockSettings, requirementFiles: [bad] } });
+    expect(main().getByText(`"${bad}" leads out of the project folder with "..". Nothing is read for it.`)).toBeTruthy();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+    type('High level', 'SYS-');
+    click('Apply');
+    expect(store.project.blockSettings).toMatchObject({ requirementFiles: [bad], requirementLevels: { high: ['SYS-'] } });
+  });
+
+  it('applies only the boxes that were typed in, and leaves what another person changed meanwhile', () => {
+    open('#/requirements?tab=blocks');
+    type('Files to read', 'requirements');
+    act(() => { store.update((p) => ({ ...p, blockSettings: { ...p.blockSettings, requirementLevels: { by: 'id', high: ['SYS-'], low: ['LLR-'] } } })); });
+    click('Apply');
+    expect(store.project.blockSettings).toMatchObject({ requirementFiles: ['requirements'], requirementLevels: { high: ['SYS-'], low: ['LLR-'] } });
   });
 });
