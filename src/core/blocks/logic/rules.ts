@@ -8,7 +8,7 @@ import type { DataType, Logic, LogicElement, LogicPort, Source } from './types';
 import { typeName } from './values';
 
 export type LogicFaultKind =
-  | 'same-id' | 'port-type' | 'unknown-element' | 'option' | 'line-end' | 'two-lines' | 'no-line' | 'loop' | 'types' | 'number-out'
+  | 'same-id' | 'port-type' | 'element-type' | 'unknown-element' | 'option' | 'line-end' | 'two-lines' | 'no-line' | 'loop' | 'types' | 'number-out'
   | 'no-rate' | 'wrong-rate' | 'time-too-long';
 
 /** In the form of ChartFault (#445). One cause gives one fault. checks/logic.ts makes findings of them. */
@@ -34,8 +34,8 @@ const named = (e: LogicElement) => `${definitionOf(e)?.name ?? 'Element'} "${e.n
 function ownFaults(e: LogicElement): [LogicFaultKind, string][] {
   const definition = definitionOf(e);
   if (!definition) return [['unknown-element', `${named(e)} is of the kind "${(e as { kind: string }).kind}", which a logic block does not have. Use a code block for it.`]];
-  const checks = Object.values<(options: LogicElement) => string | undefined>(definition.options);
-  return checks.flatMap((check): [LogicFaultKind, string][] => { const wrong = check(e); return wrong ? [['option', `${named(e)} ${wrong}`]] : []; });
+  const checks = Object.entries<(options: LogicElement) => string | undefined>(definition.options);
+  return checks.flatMap(([option, check]): [LogicFaultKind, string][] => { const wrong = check(e); return wrong ? [[option === 'type' ? 'element-type' : 'option', `${named(e)} ${wrong}`]] : []; });
 }
 
 /** The short text on an element in a diagram. With a wrong option it is the name, so that every diagram can be drawn. */
@@ -69,7 +69,8 @@ export const prepare = once((given: Logic): Prepared => {
   };
   twice([...logic.inputs, ...logic.outputs], 'ports of the block');
   twice(logic.elements, 'elements');
-  twice(logic.lines, 'lines');
+  // An element or a port that is there twice has its lines twice.
+  if (!faults.length) twice(logic.lines, 'lines');
   // With an ID that means two things, nothing else can be said for certain.
   if (faults.length) return { faults, elements: [], feeds: new Map(), shapes: new Map(), ends: new Map() };
 
@@ -94,8 +95,8 @@ export const prepare = once((given: Logic): Prepared => {
     const end = outOf.get(about), e = elementOf.get(about);
     if ('port' in to ? !end : !e) { say('line-end', about, `A line ends at "${about}", which is not there.`); continue; }
     if ('port' in from ? !into.has(from.port) : !elementOf.has(from.element)) {
-      const start = 'port' in from ? outOf.get(from.port)?.name ?? from.port : from.element;
-      say('line-end', about, `${'port' in to ? `Port "${end!.name}"` : `${Number.isInteger(to.at) ? `Port ${to.at}` : 'A port'} of ${named(e!)}`} has a line from "${start}", which is neither an in port nor an element of the block.`);
+      const start = 'port' in from ? outOf.get(from.port)?.name : undefined;
+      say('line-end', about, `${'port' in to ? `Port "${end!.name}"` : `${Number.isInteger(to.at) ? `Port ${to.at}` : 'A port'} of ${named(e!)}`} has a line ${start === undefined ? 'that begins at no in port and no element of the block.' : `from "${start}", which is an out port.`} Draw the line again.`);
       cut.add('port' in to ? about : `${about}.${to.at}`);
       continue;
     }
@@ -157,7 +158,7 @@ function endFaults(p: LogicPort, from: Source | undefined, fed: (s: Source) => F
 
 /** What is wrong with the times, which depends on the step of the block. Without a rate the block has no step. */
 function timeFaults(logic: Logic, dt: number | undefined): LogicFault[] {
-  if (dt !== undefined && !(Number.isFinite(dt) && dt > 0)) return [{ kind: 'wrong-rate', about: [], text: 'The time of one step has to be more than 0 s.', stops: true }];
+  if (dt !== undefined && !(Number.isFinite(dt) && dt > 0)) return [{ kind: 'wrong-rate', about: [], text: `The step time of the block is ${dt} s. It must be a number above 0. Give the block another rate.`, stops: true }];
   // A time that is wrong by itself is said already.
   const timed = byId(logic.elements).filter((e) => definitionOf(e)?.time && !ownFaults(e).length);
   if (dt === undefined) return timed.length ? [{ kind: 'no-rate', about: timed.map((e) => e.id), text: `${timed.length === 1 ? `${named(timed[0])} needs` : `${timed.length} elements need`} the rate of the block. Give the block a rate.`, stops: true }] : [];

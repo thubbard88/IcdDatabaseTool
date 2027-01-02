@@ -45,10 +45,10 @@ describe('a chart', () => {
   });
   it('what has no clear meaning is an error, and what a person can want is a warning', () => {
     expect(says(states((s) => (s.id === active ? { ...s, during: [{ ...s.during![0], port: PORT.modesAlarm }] } : s)))).toEqual(['Error exec/modes: A during action of state "Active" is wrong. "alarm" is an in port. A chart sets only out ports.']);
-    expect(says(moves((all) => [...all, { ...all[0], id: `${BLOCK.modes}-T100003`, condition: 'alarm' }]))).toEqual(['Error exec/modes: 2 transitions that leave state "Standby" have the order 1. Nothing says which one is first.']);
-    expect(says(states((s) => ({ ...s, name: 'Same' })))).toEqual(['Error exec/modes: Two states at the same level have the name "Same".']);
-    expect(says(moves((all) => [all[1]]))).toEqual(['Warning exec/modes: No way leads to state "Active".']);
-    expect(says(states(({ during: _, entry: __, ...s }) => s))).toEqual(['Warning exec/modes: No state sets the out port "mode". It keeps its first value for ever.']);
+    expect(says(moves((all) => [...all, { ...all[0], id: `${BLOCK.modes}-T100003`, condition: 'alarm' }]))).toEqual(['Error exec/modes: 2 transitions that leave state "Standby" have the order 1. Nothing says which one is first. Give each its own order.']);
+    expect(says(states((s) => ({ ...s, name: 'Same' })))).toEqual(['Error exec/modes: Two states at the same level have the name "Same". Give each its own name.']);
+    expect(says(moves((all) => [all[1]]))).toEqual(['Warning exec/modes: No way leads to state "Active". Draw a transition to it, or remove it.']);
+    expect(says(states(({ during: _, entry: __, ...s }) => s))).toEqual(['Warning exec/modes: No state sets the out port "mode". It keeps its first value for ever. Set it in a state, or remove the port.']);
   });
   it('an accepted warning stays when a state gets another name, and not when its condition changes', () => {
     const inner = (condition: string, name = 'Active') => change(BLOCK.modes, (b) => ({ ...b, chart: { ...b.chart!, states: b.chart!.states.map((s) => (s.id === active ? { ...s, name, start: `${BLOCK.modes}-S100003` } : s)).concat({ id: `${BLOCK.modes}-S100003`, name: 'Inside', outer: active }),
@@ -81,8 +81,20 @@ describe('a logic block', () => {
   });
   it('an element that is not on the list, and one that is gone', () => {
     expect(says(elements((all) => [{ ...all[0], kind: 'divide' }, all[1]]))).toEqual(['Error exec/monitor: Element "too_high" is of the kind "divide", which a logic block does not have. Use a code block for it.']);
-    expect(says(elements((all) => [all[1]]))).toEqual([`Error exec/monitor: Port 1 of On delay "${late}" has a line from "${high}", which is neither an in port nor an element of the block.`]);
+    expect(says(elements((all) => [all[1]]))).toEqual([`Error exec/monitor: Port 1 of On delay "${late}" has a line that begins at no in port and no element of the block. Draw the line again.`]);
   });
+});
+
+it('something that is gone is not shown by its ID', () => {
+  const gone = (x: Project) => says(x).join('\n');
+  const cases: [Project, string][] = [
+    [states((s) => ({ ...s, entry: s.entry?.map((a) => ({ ...a, port: `${BLOCK.modes}-P999999` })) })), 'It sets a port that is gone. Choose another one, or remove the action.'],
+    [moves((all) => [{ ...all[0], to: `${BLOCK.modes}-S999999` }, all[1]]), 'The transition from "Standby" to a state that is gone needs a state at both ends. Draw it again, or remove it.'],
+    [elements((all) => [{ ...all[0], from: { 1: 'ICD-BLK-999999-P999999' } }, all[1]]), 'Port 1 of Comparison "too_high" has a line that begins at no in port and no element of the block. Draw the line again.'],
+  ];
+  for (const [x, text] of cases) { expect(gone(x)).toContain(text); expect(gone(x)).not.toContain('999999'); }
+  // A port that became a call port is still there, and has its name.
+  expect(gone(ports(BLOCK.modes, (q) => (q.id === PORT.mode ? { id: q.id, name: q.name, place: q.place, direction: q.direction, call: { parameters: [] } } : q)))).toContain('The block has no port "mode" that holds a value.');
 });
 
 describe('one cause gives one finding', () => {
@@ -112,6 +124,47 @@ describe('one cause gives one finding', () => {
     expect(kinds(ports(BLOCK.modes, (q) => (q.id === PORT.mode ? { ...q, initial: '7' } : q)))).toEqual(['first-value']);
     expect(kinds(ports(BLOCK.modes, (q) => ({ ...q, type: undefined })))).toEqual(['port-type', 'port-type']);
     expect(logicFaults(logicOf(ports(BLOCK.monitor, (q) => ({ ...q, type: undefined })), BLOCK.monitor), 1).map((f) => f.kind)).toEqual(['port-type', 'port-type']);
+  });
+  it('so is a block around it without a rate that has another block with one inside', () => {
+    const inside = (rateHz: number | undefined) => change(BLOCK.filter, (b) => ({ ...b, rateHz }), noRate());
+    expect(says(inside(undefined))).toEqual(NO_TIME);
+    expect(says(inside(25))).toEqual([]);
+  });
+  it('so is an enumeration that is wrong itself, in a port and in an element', () => {
+    const mode = blockTypes().find((t) => t.id === TYPE.mode)!, [first, ...rest] = mode.values!;
+    const constant = (from: Project) => elements((all) => [...all, { id: `${BLOCK.monitor}-E100009`, kind: 'constant', type: { base: TYPE.mode }, value: [first.id] }], from);
+    expect(says(constant(p))).toEqual([]);
+    for (const wrong of [{ values: undefined }, { base: 'float' }, { values: [{ ...first, number: 'x' }, ...rest] }, { values: [{ ...first, number: '300' }, ...rest] }, { values: [first, { ...first, id: `${TYPE.mode}-V100009`, number: '9' }, ...rest] }]) {
+      const x = constant({ ...p, blockTypes: p.blockTypes!.map((t) => (t.id === TYPE.mode ? { ...t, ...wrong } : t)) });
+      expect(says(x), JSON.stringify(wrong)).toEqual([]);
+      // They cannot run all the same.
+      expect(chartFaults(chartOf(x, BLOCK.modes), 1).map((f) => f.kind)).toEqual(['port-type']);
+      expect(logicFaults(logicOf(x, BLOCK.monitor), 1).map((f) => f.kind)).toEqual(['element-type']);
+    }
+    // Of an element, no other rule says that its type is gone.
+    expect(says(elements((all) => [{ ...all[0], type: { base: 'ICD-BTY-999999' } }, all[1]]))).toEqual(['Error exec/monitor: Comparison "too_high" has a type that is gone.']);
+  });
+  it('so are an array of no length, transitions without any state, and a port that is there twice', () => {
+    for (const x of [
+      ports(BLOCK.modes, (q) => ({ ...q, type: { ...q.type!, length: 0 } })),
+      change(BLOCK.modes, (b) => ({ ...b, chart: { ...b.chart!, states: [] } })),
+      ...[BLOCK.modes, BLOCK.monitor].flatMap((id) => [0, 1].map((i) => change(id, (b) => ({ ...b, ports: [...b.ports, b.ports[i]] })))),
+    ]) expect(says(x)).toEqual([]);
+    // With another name, no rule of names sees it.
+    expect(says(change(BLOCK.modes, (b) => ({ ...b, ports: [...b.ports, { ...b.ports[0], name: 'other' }] })))).toEqual([`Error exec/modes: Two parts of the chart have the ID ${PORT.modesAlarm}. Each needs its own.`]);
+  });
+  it('what follows from a fault of the chart or the diagram is not said as well', () => {
+    const twice = (x: Project) => found(x).map((f) => f.id);
+    expect(twice(change(BLOCK.modes, (b) => ({ ...b, chart: { ...b.chart!, states: [...b.chart!.states, b.chart!.states[1]] } })))).toEqual([`chart:${BLOCK.modes}/same-id/${active}`]);
+    expect(twice(elements((all) => [...all, all[0]]))).toEqual([`logic:${BLOCK.monitor}/same-id/${high}`]);
+    // Two out ports with one name, and one state that sets both: the name is said by block-name.
+    const other = `${BLOCK.modes}-P900001`;
+    const both = change(BLOCK.modes, (b) => ({ ...b, ports: [...b.ports, { ...b.ports.find((q) => q.id === PORT.mode)!, id: other }], chart: { ...b.chart!, states: b.chart!.states.map((s) => (s.id === active ? { ...s, during: [...s.during!, { ...s.during![0], id: `${s.id}-A900001`, port: other }] } : s)) } }));
+    expect(says(both)).toEqual([]);
+    // The first state inside is in the wrong place. Only that is said.
+    const inner = `${BLOCK.modes}-S100003`;
+    const lost = change(BLOCK.modes, (b) => ({ ...b, chart: { ...b.chart!, states: [...b.chart!.states.map((s) => (s.id === active ? { ...s, start: inner } : s)), { id: inner, name: 'Inside', outer: `${BLOCK.modes}-S999999` }, { id: `${BLOCK.modes}-S100004`, name: 'More', outer: active }] } }));
+    expect(says(lost)).toEqual(['Error exec/modes: State "Inside" is inside a state that is gone. Move it to where it belongs.']);
   });
   it('a right type that is not for a chart or a logic block is said here, and so is a word of the conditions as a name', () => {
     const struct = { ...p, blockTypes: [...p.blockTypes!, { id: 'ICD-BTY-900001', name: 'Position', kind: 'struct' as const }] };

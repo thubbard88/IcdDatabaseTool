@@ -4,7 +4,7 @@ import { once } from '../once';
 import { sameUnit } from '../units';
 import { blockById, blockOfPort, blocksOf, portById, type BlockLine } from './find';
 import type { Enumeration, ValueType } from './logic/basics';
-import { isInteger } from './logic/values';
+import { isInteger, written } from './logic/values';
 
 /**
  * What a line carries (section 8 of docs/design/software-blocks.md): its kind, its type in words, and whether both ends agree.
@@ -52,12 +52,21 @@ export function valueTypeOf(_p: WithBlocks, type: DataType | undefined): ValueTy
   return type.base as ValueType;
 }
 
-/** The enumeration as the evaluators have it, also that of an array. Undefined for another type, and where its base is no whole number type. */
+/**
+ * The enumeration as the evaluators have it, also that of an array. Undefined for another type, and for an enumeration that is
+ * wrong itself: without a whole number type or a value, with a number that does not fit, or with two values of one name. That is
+ * said of the type (`block-type`), and not again of each place that uses it.
+ */
 export function enumerationOf(p: WithBlocks, type: DataType | undefined): Enumeration | undefined {
   const held = type && typeById(p, type.base);
   const base = held?.kind === 'enum' && held.base !== undefined ? valueTypeOf(p, { base: held.base }) : undefined;
-  return held && base && isInteger(base) ? { id: held.id, name: held.name, base, values: held.values ?? [] } : undefined;
+  if (!held || !base || !isInteger(base) || !held.values?.length) return undefined;
+  if (new Set(held.values.map((v) => v.name)).size !== held.values.length || held.values.some((v) => written(base, v.number) === undefined)) return undefined;
+  return { id: held.id, name: held.name, base, values: held.values };
 }
+
+/** Whether the type is an enumeration that `enumerationOf` does not take. */
+export const isWrongEnumeration = (p: WithBlocks, type: DataType): boolean => typeById(p, type.base)?.kind === 'enum' && !enumerationOf(p, type);
 
 /** Whether a struct is a member of itself, directly or through other structs. */
 export function holdsItself(p: WithBlocks, typeId: string): boolean {
