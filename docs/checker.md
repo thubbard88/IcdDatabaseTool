@@ -159,9 +159,45 @@ A project that was checked, and where nothing changed since, is not worked throu
 
 **When it does not run, nobody can release.** The panel then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
 
+## Requirements of blocks
+
+The checker judges the design, so it also finds a low-level requirement that two blocks own, and warns of a block without the requirements that it needs. It does not read requirement files. Files outside the project are not the same on every computer. So whether each requirement of your files has a block is **not assessed** by the checker, and a report that passes says nothing about it.
+
 ## A new version
 
 Build it, put it beside the old one, change the release policy, and then the SHA-256 in the timer. As the change ends all approvals, do it right after a release. If the projects of one database ask for two versions, run a timer for each. Each says of the projects of the other that they ask for another checker, and ends with 30.
+
+## Rules of the software model
+
+These are the rules for the software blocks of a project. They are part of the checks, so Checks, `icd-workbench validate`, a release and this program all give them. A project without blocks and types gets none. Each finding opens the block, port or line on **Blocks**. An error blocks a release. A warning goes by the release policy, as all warnings do. `--fail-on rule:<name>` takes each name.
+
+| Rule | Level | What it finds |
+|---|---|---|
+| `block-port-line` | Error | An in port without a line that is not optional and not a port of a root block. An out port of a parent block that no line gives a value |
+| `block-port-unread` | Warning | An out port that nothing reads. Out ports of root blocks are not meant |
+| `block-line-type` | Error | The two ends of a line differ in type, length, struct or unit. Of a call line, in the signature |
+| `block-line-place` | Error | A line or a call between blocks that are no neighbours, or from or to something that is gone. A delay or a rate change on the out port of a logic block, or a delay on that of a parent |
+| `block-parent` | Error | A block whose parent is gone, or that is inside itself |
+| `block-loop` | Error | Blocks that lead round in a circle without a delay. Said once for each group. A value that is only handed round in a circle, also with a delay, so that no block makes it |
+| `block-rate` | Error | A rate that is no number above 0, a ratio that is not whole, a rate under a block without one, a start step that does not fit, two rates joined without a rate change |
+| `block-rate` | Warning | A rate change on a line between equal rates |
+| `block-order` | Error | A set order that runs a block before the block that feeds it. Two blocks with one set order. A set order that is no whole number from 1, or that a root block has |
+| `block-source` | Warning | A code block without a source path, or a class without a name. A path or a name that cannot be |
+| `block-empty` | Warning | A parent block with no blocks inside, a chart with no states, a logic diagram with no elements and no line to an out port |
+| `block-kind` | Error | A block with contents of another kind, such as a code block with a chart |
+| `block-name` | Error | A name that C++ does not take. Two blocks in one place whose names differ only in case. Two ports of one block with one name. Two signals with one name in one parent. Two values of one signal that would need one name, such as one delayed once and one delayed twice |
+| `block-type` | Error | A port without a type, or with a type that is gone, also in the signature of a call. A first value that does not fit, or that is missing for an enumeration without the number 0, also where a delay reads an in port of a root block. A fault in a struct, an enumeration or a type that exists in code. Two types with one name |
+
+One cause gives one finding. A loop does not also give a finding for each line, and a port without a type does not also give a difference between two ends. Charts, logic diagrams, calls, signals of the ICD and requirements have rules of their own.
+
+## Rules of charts and logic blocks
+
+These look into the software blocks of a project. The report has the same findings as Checks, and each opens the state, transition, element or port on **Blocks**.
+
+| Rule | Error | Warning |
+|---|---|---|
+| `chart` | A chart without a clear meaning: a condition or an action that is wrong, two transitions with one order, a missing default transition, a number that was written for another unit, two states at one level with one name, a time in a block without a rate | A state that no way leads to. A transition into a state that is taken again at every step. An out port that no state sets |
+| `logic` | A logic block that cannot be worked out: a line that is missing or begins nowhere, types, units or lengths that do not match, a loop without a unit delay, a number that reaches an out port, an element that is not on the list, a time in a block without a rate | None |
 
 ## What you still have to trust
 

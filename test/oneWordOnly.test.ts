@@ -27,6 +27,10 @@ const GONE: [word: string, found: RegExp, instead: string][] = [
   ['Define (a page)', /\bDefine (Physical Interface|ports of)\b/, 'Open the ports of'],
   ['bus or link', /\bbus(es)? (or|and) links?\b/i, 'bus, buses'],
   ['input', /\binputs?\b/i, 'need'],
+  ['inport', /\binports?\b/i, 'in port'],
+  ['outport', /\boutports?\b/i, 'out port'],
+  ['sub-block', /\bsub-?blocks?\b/i, 'block inside'],
+  ['interface header', /\binterface headers?\b/i, 'block header'],
   ['interface', /\binterfaces?\b/i, 'description, of an LRU'],
   ['publisher', /\bpublish(es|ed|er|ers|ing)?\b/i, 'sends, sender'],
   ['listener', /\blisten(s|ed|er|ers|ing)?\b/i, 'receiver'],
@@ -39,6 +43,7 @@ const GONE: [word: string, found: RegExp, instead: string][] = [
 const FILES: [path: RegExp, why: string][] = [
   [/^src\/core\/report\//, 'The latency report: scripts may read the CSV, and the PDF defines its words.'],
   [/^src\/core\/sheets\/columns\.ts$/, 'Spreadsheet headings and the other names they are read by: the file format.'],
+  [/^src\/core\/blocks\/generate\/templates\//, 'Generated C++: a header of a block has the structs In, Out, Inputs and Outputs.'],
   [/^src\/core\/(analogR|r)equirements\.ts$/, 'Generated requirements are a contract for others.'],
   [/^src\/(storage|core\/stored)\/(postgres\w+|protection\/\w+|migrate|oldNames|layout|records|recordFiles|instanceFiles|keyOrder|order)\.ts$/, 'Names in files and in the database.'],
 ];
@@ -60,6 +65,7 @@ const SCREEN = 'The name of the screen Analysis › End to end (issue 307), whic
 
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
+  ['input', 'src/core/blocks/generate/header.ts', 'Inputs', CODE],
   ['publisher', 'src/core/impact.ts', 'Publisher', ROLE],
   ['output of an LRU', 'src/core/analogCode.ts', 'The output is held', ELECTRIC],
   ['output of an LRU', 'src/core/analogEdit.ts', 'the output can drive', ELECTRIC],
@@ -151,6 +157,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['input', 'src/core/latencyBudget.ts', 'Invalid input', CALCULATION],
   ['input', 'src/core/timingCandidate.ts', /(Invalid|Missing) input/, CALCULATION],
   ['input', 'src/webview/screens/Timing.tsx', 'Invalid input', CALCULATION],
+  ['input', 'src/core/blocks/edit.ts', 'Inputs', 'The name of a struct of the generated C++, which no block can have.'],
   ['input', 'src/core/stored/validate.ts', 'input of ', CODE],
   ['input', 'src/core/codec/python.ts', 'help hex id input', CODE],
   ['input', 'src/core/between/plan.ts', 'input gone', CODE],

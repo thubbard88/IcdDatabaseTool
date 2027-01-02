@@ -7,7 +7,7 @@
 /** A part of the workbench that shows one kind of record or result. */
 export type ScreenId =
   | 'philosophy' | 'signals' | 'messages' | 'descriptions' | 'devices' | 'buses' | 'discretes' | 'analog' | 'connectors' | 'topology'
-  | 'routing' | 'endtoend' | 'timing' | 'software' | 'endpoints' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
+  | 'routing' | 'endtoend' | 'timing' | 'software' | 'endpoints' | 'blocks' | 'code' | 'health' | 'checks' | 'changes' | 'baselines' | 'requirements';
 
 /** What each part is called on screen and in reports. */
 const SCREEN_NAMES: Record<ScreenId, string> = {
@@ -15,7 +15,7 @@ const SCREEN_NAMES: Record<ScreenId, string> = {
   devices: 'Installed LRUs', buses: 'Connections', discretes: 'Discretes', analog: 'Analog I/O', topology: 'Topology', connectors: 'Connections',
   signals: 'Signals', messages: 'Messages', routing: 'Routing',
   endtoend: 'End to end', health: 'Health', checks: 'Checks', timing: 'Timing',
-  endpoints: 'Endpoints', software: 'Signal bindings', requirements: 'Requirements', code: 'Code',
+  endpoints: 'Endpoints', software: 'Signal bindings', requirements: 'Requirements', blocks: 'Blocks', code: 'Code',
   changes: 'Changes', baselines: 'Baselines',
 };
 export const screenLabel = (id: string): string => (Object.hasOwn(SCREEN_NAMES, id) ? SCREEN_NAMES[id as ScreenId] : id);
@@ -61,6 +61,10 @@ export interface Target {
   show?: Show;
   /** DeviceType.id: the definition to open for editing. */
   type?: string;
+  /** On Blocks, the ID of the parent block that is open. Without one, the root blocks. */
+  block?: string;
+  /** On Blocks, the ID of what is selected: a block, a port, a line (the ID of the port that it feeds), or an element, state or transition. */
+  item?: string;
   /** Result to list on Health, from core/verdict.ts. */
   verdict?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */

@@ -1,6 +1,6 @@
 /**
- * A chart (state machine) in memory. It is not stored yet: #428 and the second part of #445 do that. What a chart means is
- * the numbered list in docs/design/software-blocks-charts.md. Names in comments such as R7 are the rules there.
+ * A chart (state machine) as it is checked and run. chartOf in record.ts makes it from the record. What a chart means is the
+ * numbered list in docs/design/software-blocks-charts.md. Names in comments such as R7 are the rules there.
  *
  * Two people can change a chart at the same time, and Git or the database joins their lists in any order. So the place in a
  * list never has a meaning (R29): each state and transition has a permanent ID, and an order is always a number of its own.
@@ -22,7 +22,7 @@ export interface ChartPort {
   /** As conditions and actions write it. */
   name: string;
   direction: 'in' | 'out';
-  /** boolean, int8 to int64, uint8 to uint64, float32 or float64. A chart cannot read or set another type yet. */
+  /** boolean, int8 to int64, uint8 to uint64, float32 or float64. Another text is a type that a chart cannot read or set. */
   type: string;
   unit?: string;
   /** Then `type` is the whole number type below it, as in the files of the traces. */

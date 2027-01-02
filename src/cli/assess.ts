@@ -15,7 +15,7 @@ import { byKey, compare, counted, EXIT, Refusal, section, type Classes, type Res
 
 /** `validate` and `timing`: what Checks and Health say about a version of the project, with keys to go by. */
 
-export const VALIDATE_CLASSES: Classes = { error: 'failing', warning: 'failing', unassessed: 'unassessed', estimated: 'unassessed', open: 'unassessed', coverage: 'failing' };
+export const VALIDATE_CLASSES: Classes = { error: 'failing', warning: 'failing', unassessed: 'unassessed', estimated: 'unassessed', open: 'unassessed', coverage: 'failing', requirements: 'failing' };
 /** What --fail-on can only look for in a comparison, so only with --since. */
 export const needsSince = (name: string) => name === 'coverage' || (COVERAGE_RULES as readonly string[]).some((r) => name === `rule:${r}`);
 export const TIMING_CLASSES: Classes = { error: 'failing', unassessed: 'unassessed', estimated: 'unassessed' };

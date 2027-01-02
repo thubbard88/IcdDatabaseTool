@@ -25,6 +25,7 @@ import { belongTo, pinEntry, takeArrival, listInstead, useReturn, useRoute, from
 import { ProjectProvider, useProject } from './model/store';
 import type { Project } from '../core/model/types';
 import { Baselines } from './screens/Baselines';
+import { Blocks } from './screens/Blocks';
 import { Philosophy } from './screens/Philosophy';
 import { Requirements } from './screens/Requirements';
 import { Connections } from './screens/Connections';
@@ -57,7 +58,7 @@ export interface ScreenProps {
 const screens: Record<ScreenId, ComponentType<ScreenProps>> = {
   philosophy: Philosophy, signals: Signals, messages: Messages, devices: Devices, buses: Connections, discretes: Io, analog: Io,
   connectors: Connections, descriptions: Descriptions, topology: Topology, routing: Routing, endtoend: EndToEnd, timing: Timing, software: Software,
-  endpoints: Endpoints, code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements,
+  endpoints: Endpoints, code: Code, health: Health, checks: Checks, changes: Changes, baselines: Baselines, requirements: Requirements, blocks: Blocks,
 };
 
 /** The address with the names that devices and buses have now, as it may hold an earlier one, or an ID. The same object until either changes. */

@@ -1,0 +1,63 @@
+/* The diagram of the blocks inside one parent. Selected is a thick frame on another ground, and focus a broken ring: never colour alone. */
+.bd { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bd-keys { margin: 0; font-size: 12px; }
+.bd-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); cursor: grab; user-select: none; }
+.bd-scroll:active { cursor: grabbing; }
+.bd-scroll svg { display: block; fill: var(--text); font-size: 12px; }
+.bd-item { cursor: pointer; outline: none; }
+.bd-port { cursor: pointer; }
+.bd-frame { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
+.bd-inner { fill: none; stroke: var(--edge); }
+.bd-item:hover > .bd-frame { stroke: var(--accent); }
+.bd-item.selected > .bd-frame { fill: var(--selected); stroke: var(--text); stroke-width: 3.5; }
+.bd-ring { fill: none; stroke: none; }
+.bd-item:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.bd-scroll .bd-name { font-size: 13px; font-weight: 600; }
+.bd-small, .bd-port text { fill: var(--text-2); font-size: 11px; }
+.bd-number { font-size: 11px; font-weight: 600; }
+.bd-finding { font-size: 11px; font-weight: 600; fill: var(--warn); }
+.bd-finding.error { fill: var(--error); }
+.bd-mark { fill: var(--text-2); }
+.bd-port.selected .bd-mark { fill: var(--panel); stroke: var(--text); stroke-width: 3; }
+.bd-port.selected text { fill: var(--text); font-weight: 600; text-decoration: underline; }
+.bd-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
+.bd-head { fill: var(--text-2); stroke: none; }
+/* The form says the kind, never the colour: thin, thick, two thin lines with a dashed centre, dashed. */
+.bd-form path { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+.bd-form.kind-array .bd-stroke { stroke-width: 4; }
+/* As the nonvirtual bus in the table of line styles of the Simulink documentation: line, ground, dashes, ground and line are
+   equally wide, and a dash and the space after it are three times that. */
+.bd-form.kind-struct .bd-stroke { stroke-width: 5; }
+.bd-form .bd-gap { stroke: var(--ground); stroke-width: 3; }
+.bd-form .bd-core { stroke-width: 1; stroke-dasharray: 3 3; }
+.bd-form.kind-call .bd-stroke { stroke-dasharray: 6 4; }
+.bd-form .bd-tip { stroke: none; }
+.bd-line:hover .bd-stroke { stroke: var(--accent); }
+/* A selected line lies on a wide band, so that its own form stays as it is. */
+.bd-line.selected > .bd-ring { stroke: var(--text); stroke-width: 14; opacity: 0.3; }
+.bd-line:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 12; stroke-dasharray: 5 3; opacity: 1; }
+/* The outline that the themes put around what is current or has the keyboard is a box. Around a line it would cross others. */
+.bd-scroll .bd-item.bd-line:is([aria-current], :focus-visible) { outline: none; }
+.bd-signal { font-size: 11px; paint-order: stroke; stroke: var(--ground); stroke-width: 3; }
+.bd-line.selected .bd-signal { font-weight: 600; }
+.bd-sign rect, .bd-said rect { fill: var(--panel); stroke: var(--edge); }
+.bd-sign text, .bd-said text { font-size: 10.5px; font-weight: 600; }
+.bd-sign { cursor: pointer; }
+.bd-sign.warn rect { stroke: var(--warn); stroke-width: 2; }
+.bd-said rect { stroke: var(--text); }
+.bd-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }
+.bd-scroll svg.nonumbers :is(.bd-number, .bd-far) { display: none; }
+.bd-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.bd-key-box { display: contents; }
+.bd-key { flex-basis: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; }
+.bd-key ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bd-key li { display: flex; align-items: center; gap: 10px; }
+.bd-key svg { flex-shrink: 0; }
+.bd-key p { margin: 8px 0 0; }
+.bd-far { display: none; }
+/* Seen from far, letters would be grey dust: a box keeps its number, in letters of 9 px on screen, and lines stay 1 px. */
+.bd-scroll svg.far :is(text, .bd-port, .bd-mark, .bd-sign, .bd-said) { display: none; }
+.bd-scroll svg.far .bd-far { display: inline; font-size: calc(9px / var(--bd-zoom)); font-weight: 600; }
+.bd-scroll svg.tiny .bd-far { display: none; }
+.bd-scroll svg.far :is(path, rect) { vector-effect: non-scaling-stroke; }
+.bd-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }
