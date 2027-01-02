@@ -7,4 +7,5 @@ set local row_security = off;
 <<< form-2.sql >>>
 <<< form-3.sql >>>
 <<< form-4.sql >>>
+<<< form-5.sql >>>
 commit;

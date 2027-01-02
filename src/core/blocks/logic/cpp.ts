@@ -56,16 +56,20 @@ export const compareCpp = (op: string, a: string, b: string): string => `(${a} $
  * Lines for each generated .cpp file, after its includes, so that it computes the same numbers as the diagram. A product
  * and a sum must not become one operation: GCC does that on ARM unless it is told not to. Clang with -ffp-contract=fast
  * ignores every line in a file, so the build has to pass -ffp-contract=off, as BUILD.bazel does.
+ * (a + b) - b must not become a: GCC tells by a macro that it may do that, and clang tells nothing but follows the pragma.
  */
 export const EXACT_CPP: readonly string[] = [
-  '// Same numbers as the diagram. No -ffast-math. Build with -ffp-contract=off: the pragmas below ask for it too,',
-  '// but clang ignores them when it is built with -ffp-contract=fast.',
+  '// Same numbers as the diagram. No -ffast-math, and no flag that is a part of it: not every one is found below.',
+  '// Build with -ffp-contract=off: the pragmas ask for it too, but clang ignores them with -ffp-contract=fast.',
   '#include <cfloat>',
   '#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)',
   '#error "Build this file without -ffast-math and -ffinite-math-only."',
   '#endif',
+  '#if defined(__ASSOCIATIVE_MATH__)',
+  '#error "Build this file without -funsafe-math-optimizations and -fassociative-math."',
+  '#endif',
   '#if defined(__clang__)',
-  '#pragma clang fp contract(off)',
+  '#pragma clang fp contract(off) reassociate(off)',
   '#elif defined(__GNUC__)',
   '#pragma GCC optimize("fp-contract=off")',
   '#endif',

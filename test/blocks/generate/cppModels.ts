@@ -4,6 +4,7 @@ import { glueOf } from '../../../src/core/blocks/generate/glue';
 import { headerOf } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
 import { blockPath } from '../../../src/core/blocks/find';
+import { standInParts } from './standIns';
 import { BLOCK, PORT, withBlocks } from '../fixture';
 import { block, blockId, enumeration, in_, of, opaque, out, portId, program, signature, struct, typeId, valueId } from './programs';
 
@@ -20,7 +21,7 @@ export function filesFor(p: Project, roots: string[], ids: string[], calling = f
   if (types.leftOut.length) throw new Error(types.leftOut.map((x) => x.reason).join('\n'));
   const files: Record<string, string> = { 'icd_blocks/types.hpp': types.text };
   for (const id of ids) {
-    const made = calling && p.blocks!.find((b) => b.id === id)!.kind === 'parent' ? glueOf(p, id, SOURCE) : headerOf(p, id, SOURCE);
+    const made = calling && p.blocks!.find((b) => b.id === id)!.kind === 'parent' ? glueOf(p, id, SOURCE) : headerOf(p, id, SOURCE, calling ? standInParts(p.blocks!.find((b) => b.id === id)!) : undefined);
     if ('leftOut' in made) throw new Error(made.leftOut);
     const path = `icd_blocks/${blockPath(p, id).join('/')}`;
     files[`${path}.hpp`] = 'header' in made ? made.header : made.text;
