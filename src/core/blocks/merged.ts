@@ -197,12 +197,13 @@ export function blocksWrongTogether(mine: Project, theirs: Project, merged: Proj
   const before = found.length ? [mine, theirs].map(errorsOf) : [];
   let names: Set<string> | undefined;
   /** Without names: what is wrong, and not of what it is called now. Another number is another fault. */
-  const bare = (text: string) => {
+  const bare = ({ rule, text }: Fault) => {
     names ??= new Set([merged, mine, theirs].flatMap((d) => [...namesOfSoftware(d).values()].map((x) => x.own)));
-    return text.replace(/[\p{L}_][\p{L}\p{N}_]*/gu, (x) => (names!.has(x) ? '*' : x));
+    // An element without a name is called by its face, such as "on 2 s", which changes with its options. `written` is for those.
+    return (rule === 'logic' ? text.replace(/"[^"]*"/g, '"*"') : text).replace(/[\p{L}_][\p{L}\p{N}_]*/gu, (x) => (names!.has(x) ? '*' : x));
   };
   // The blocks of a loop are in its ID already, and the same blocks with one line more are the same loop.
-  const had = (f: Fault) => before.some((x, i) => { const y = x.get(f.id); return !!y && !written(f, [mine, theirs][i]) && (f.rule === 'block-loop' || y.text === f.text || bare(y.text) === bare(f.text)); });
+  const had = (f: Fault) => before.some((x, i) => { const y = x.get(f.id); return !!y && !written(f, [mine, theirs][i]) && (f.rule === 'block-loop' || y.text === f.text || bare(y) === bare(f)); });
   /**
    * Whether the other person wrote another number or condition at the very place that was wrong: one of the two changed the
    * unit of a port, and the other typed a new number in the old one. That number is not the one that was wrong before.
