@@ -37,4 +37,4 @@ export const nand = gate({
       rows: ['[0,0,1,1] [0,1,0,1] | [1,1,1,0]'],
     },
   ],
-}, (v) => v.some((x) => !x), (v) => `(!(${v.join(' && ')}))`);
+}, (v) => v.some((x) => !x), (v) => `(!(${v.join(' && ')}))`, { start: 'true', next: (so, x) => `(${so} && ${x})`, end: (so) => `(!${so})` });

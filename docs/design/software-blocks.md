@@ -282,7 +282,7 @@ The screens fill this in from the port when the number is typed, and show it bes
 ### Signals, LRUs, endpoints
 
 - A root block names the **LRUs** that run it, not software endpoints. Redundant LRUs run the same program, so it is a list. Endpoints (`targets`) are beside the design, so a baseline would hold a reference to nothing. The owner also wants the names of SIL, HIL and recorders outside the ICD.
-- A port of a root block has at most one `PortBinding` for each LRU, with either `signal` (and `message` if it must be a certain frame) or `discrete`. `lru` absent: the same for all LRUs of the block. `lru` is a `Device.uid`.
+- A port of a root block has at most one `PortBinding` for each LRU, with either `signal` (and `message` if it must be a certain frame) or `discrete`. `lru` absent: the same for all LRUs of the block. `lru` is a `Device.uid`. Where an LRU receives the signal from several LRUs, as from two air data computers, a binding without `message` does not say which one the port reads. That is a warning.
 - Deleting a signal, discrete, message or LRU removes the binding or the entry in `lrus`, and the preview says so, as for the other references in `src/core/instances/`. Replacing a signal moves the binding to the new one, as `needsWithSuccessors` does.
 
 ### What is refused, and what is found
@@ -514,6 +514,8 @@ A line joins two rates only where the port that it feeds has `rateChange`. That 
 - **sample**, when the producer is faster: the receiver sees the newest value when it runs. A value that is true for one fast step only is **lost** when it falls between two runs. The type does not say whether a `bool` is such an event, so there is no finding. The help of the rate change says it: hold an event in a latch, or use a call port.
 
 The word follows from the rates and is not stored. In the code both read the same variable, since one program calls all blocks one after the other. `delayed` and `rateChange` can be on one port: the value is then the one at the end of the last step of the parent. The mark on a line between equal rates is a warning. A line to or from a port of the parent compares with the rate of the parent. For a line out of a parent, the producer has the rate of that parent, not of the block deep inside.
+
+**A bound in port of a root** takes the same mark, as the signal of the ICD is what feeds it (#452). Changed because a fast program that reads a slow signal is normal, such as 100 Hz reading 1 Hz, and an error that nobody can accept would be noise. The blocks that read the port are compared with the rate at which the signal arrives at the LRU. Where one is faster or slower, it is an error until the port is marked. Marked, there is no finding, the port shows **hold** (a block reads faster) or **sample** (one reads slower), and the value is the newest that arrived. A mark where all rates are equal is the same warning that a line gets. Where the signal arrives by several ways, such as two buses, each way counts: the port shows **hold** where a block reads faster than the slowest, and where the rate of one way is not known, the port is not assessed. A binding with a `message` counts only the ways of that message.
 
 ### Names that go downstream
 
@@ -769,7 +771,7 @@ The **root** block has structs with values and names, which hand code fills: `st
 
 No `new`, `malloc`, `throw`, `std::function`, recursion or global variables.
 
-A block with an error is not generated. Nor is a parent of it. In the text shown, and in `generated.json`, stands each such block with its reason.
+A block with an error is not generated. Nor is a parent of it. In the text shown, in `generated.json` and at the top of `BUILD.bazel` stands each such block with its reason. Its files from an earlier run are removed.
 
 ### Call ports
 
@@ -794,6 +796,7 @@ Each file starts with a banner as the bus headers have: the name of the project,
   "formatVersion": 1,
   "workbench": "0.0.31",
   "source": "baseline …, revision …, checksum …",
+  "roots": ["ICD-BLK-123456"],
   "files": [{ "path": "icd_blocks/exec.hpp", "sha256": "…" }],
   "once": ["icd_blocks_cases/exec/nav_filter/LLR-1.hpp"],
   "leftOut": [{ "block": "ICD-BLK-123456", "reason": "…" }]
@@ -808,8 +811,11 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 
-- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with one new code for "not the same".
-- Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. Files under `once` are never written again and never deleted.
+- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
+- A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
+- A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
+- `generated.json` holds the IDs of the root blocks. A folder whose root blocks are all unknown to the project is refused: it is that of another project. So is any such folder for a project without blocks.
+- Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. A list that names a file which the workbench does not make is refused. Files under `once` are never written again and never deleted.
 - A folder with other files and no `generated.json` is refused without `--into-existing`. With it, a file that is there and would be written is still refused, and named.
 - A link inside `--out` that leads out of it is not followed.
 
@@ -924,7 +930,11 @@ In what is handed over as an object, a field that is missing stays, and one that
 
 **Charts and logic.** `Chart` and `Logic` in these functions are the record with the ports of its block and their types, made by `chartOf` and `logicOf`: the first value, rounding and refusals need the types. `dt` is not in the block, as the rate can be that of an outer block. Without a rate it is `undefined` for the faults. To step a chart without times, any number above 0 gives the same. The evaluators keep the words of `src/core/units.ts` (`boolean`, `float32`, `float64`), and `valueTypeOf` in `types.ts` is the one place that turns the stored type into them. A fault has `kind`, `about` (IDs), `text` and `stops`.
 
-`moveBlock` takes out the lines to and from the old neighbours and names them in `gone`. A root that moves into a parent also loses its `lrus` and bindings, named in the same way. `whatGoesWith(p, blockId): Gone[]` changes nothing, and `Gone = { id: string; what: 'block' | 'port' | 'line'; text: string }`. `source` of the generators is the text of `icd.source`, as in the bus headers.
+`moveBlock` takes out the lines to and from the old neighbours and names them in `gone`. A root that moves into a parent also loses its `lrus` and bindings, named in the same way. It also names there what runs otherwise: the rate that the block has from its parent, the time at which it runs first, and of which step a value is that a port still gets. `whatGoesWith(p, blockId): Gone[]` changes nothing, and `Gone = { id: string; what: 'block' | 'port' | 'line'; text: string }`. `source` of the generators is the text of `icd.source`, as in the bus headers.
+
+**A new parent.** `wrapBlocks(ids, name)` puts blocks of one parent into a new parent there. Lines that cross its edge go through ports of it. It is refused where a block would read a value of another step than before, or calls would come in another order. Blocks that neither read from each other nor call the same one can run in another order, as the numbers on the diagram show.
+
+**Copies.** `pasteBlocks({ from, ids, parent })` gives new IDs to all that is copied, also inside. Lines among the copied blocks are kept. A copy does not have: lines to blocks that are not copied, the source, the LRUs, the bindings to the ICD, and the low-level requirements, as each has one owner. An order that is taken there goes too. All of this is named in `gone`, and the screen shows it. Types and values are looked up again when it is pasted: a new name is taken over, and one that is gone refuses it.
 
 Every generator answers `{ text: string } | { leftOut: string }`; those with a header and a `.cpp` file answer `{ header: string; code: string } | { leftOut: string }`. Templates of a user are state of the Code screen only, as today.
 
@@ -941,7 +951,9 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 | `checks/charts.ts` | `chart`: the faults of `chartFaults`. A warning: a state that no way leads to, an inner transition that stays true, a transition that is always true before others, an out port that is never set | #445 |
 | `checks/logic.ts` | `logic`: the faults of `logicFaults` | #448 |
 | `checks/blockCalls.ts` | `block-call` (not for a root port without a line); a circle of calls is a warning | #451 |
-| `checks/blockSignals.ts` | `block-signal`; a received signal that no block reads is a warning | #452 |
+| `checks/blockSignals.ts` | `block-signal`, also the rate of a bound port: a block that reads it faster or slower than the signal arrives, unless the port has `rateChange`, see [Two rates](#two-rates). Warnings: received signals that no block reads (one finding for the roots of an LRU, with permanent IDs as evidence), a signal from several LRUs without a `message`, a float with steps coarser than the signal needs, an enumeration value with two names, a `rateChange` on a bound port between equal rates | #452 |
+
+`checks/blocks.ts` also has `block-code`: what only the generator can tell, such as two values of one signal or two names that meet in `Parts`. It asks the generator, for each program in which no other rule finds an error, so that nothing is said twice. A generator that refuses a block with no error means that no file of that program is written.
 
 **One cause gives one finding.** `chartFaults` and `logicFaults` give all that keeps a block from running. The rules `chart` and `logic` leave out what a rule of #432 says for every kind of block: a block with nothing in it (`block-empty`), names of ports (`block-name`, but for the words of the conditions), a port without a type, or with one that is gone or wrong, and a first value (`block-type`) an enumeration that is wrong itself, also in an element (`block-type`), a port that is there twice (`block-name`), and no rate because the one that is set is wrong, because a block around it has none for another block inside, or because the block is in no program (`block-rate`, `block-parent`).
 

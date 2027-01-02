@@ -237,7 +237,9 @@ describe('what a line says', () => {
 
   it('shows the small boxes whole, also where they reach over the left edge of the drawing', () => {
     // Two marks stand at the in port of the first block.
-    const p = { ...change(withBlocks(), PORT.pitch, { from: PORT.alarm }), blockPlaces: [] };
+    // Without the name of the signal at the edge, which would reach farther.
+    const base = change(withBlocks(), PORT.pitch, { from: PORT.alarm });
+    const p = { ...base, blocks: base.blocks!.map((b) => ({ ...b, ports: b.ports.map((x) => ({ ...x, icd: undefined })) })), blockPlaces: [] };
     const placed = placeLabels(drawingOf(p, BLOCK.exec), false, placeFindings(p, runChecks(p).findings, BLOCK.exec, drawingOf(p, BLOCK.exec)).lines);
     const first = Math.min(...[...placed.values()].flatMap((x) => x.boxes.map((b) => b.x)));
     expect(first).toBeLessThan(drawingOf(p, BLOCK.exec).bounds.x);

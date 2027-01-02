@@ -2,6 +2,9 @@ import { busOf, frameText, isAnalog, onBus, onLru, onSampling, portOf, txPorts, 
 import type { SignalPath } from '../../../core/bindings/paths';
 import { placeOf } from '../../../core/frames';
 import { position } from '../../../core/layout';
+import { softwareEnd } from '../../../core/endToEndBlocks';
+import { addressOf } from '../../../core/targets';
+import { plain } from '../../../core/delayModel';
 import { methodLabel } from '../../../core/sampling';
 import { mappingFor } from '../../../core/sources';
 import type { Project } from '../../../core/model/types';
@@ -22,6 +25,24 @@ function variableBox(p: Project, c: Choice, title: string, lru: string | undefin
   return { title, who: lru, code: name, lines: [...(name ? [] : ['No variable is bound']), [c.signal.type, c.signal.unit].filter(Boolean).join(' · ')], link: onLru(p, lru) };
 }
 
+/** The step inside the software at one end. None where the LRU has no software blocks. */
+function blocksBox(p: Project, c: Choice, role: 'sender' | 'receiver', lru: string | undefined): Box[] {
+  const end = lru === undefined ? undefined : softwareEnd(p, lru, role, c.signal.id, c.message.id);
+  if (!end) return [];
+  const title = role === 'sender' ? 'Block that makes it' : 'Blocks that read it';
+  const link: Link = { screen: 'blocks', ...addressOf(p, 'blocks', end.at), text: 'Open in Blocks' };
+  if (!end.ports.length) return [{ title, who: 'No port is bound', lines: [`No block of ${lru} has a port for it`], link }];
+  const none = role === 'sender' ? 'No block makes it' : 'No block reads it';
+  const delay = end.unassessed || end.delayMs === 'unassessed' ? ['Delay inside the software: unassessed', ...(role === 'receiver' ? ['Not in the delay figures below'] : [])]
+    : role === 'sender' ? ['Its time is part of the specified delay of the signal']
+      : end.delayMs === undefined ? [] : [`Delay inside the software: at most ${plain(end.delayMs)} ms`, 'Not in the delay figures below'];
+  return [{
+    title, who: end.blocks.map((b) => b.path).join(', ') || none,
+    lines: [`${end.ports.length === 1 ? 'Port' : 'Ports'} ${end.ports.join(', ')}`, ...end.blocks.map((b) => `${b.path}: ${b.rateHz === undefined ? 'rate not set' : `${plain(b.rateHz)} Hz`}`), ...delay],
+    link,
+  }];
+}
+
 function boxes(p: Project, c: Choice): Box[] {
   const { route, tx, rx, sender, receiver, signal } = c;
   const bus = p.buses.find((b) => b.name === busOf(c));
@@ -30,6 +51,7 @@ function boxes(p: Project, c: Choice): Box[] {
   const where = [frameText(p, c), place && frame?.layout ? position(frame.layout, place.field) : ''].filter(Boolean).join(', ');
   const sampling = route?.result && !isAnalog(route.result) ? route.result.sampling : undefined;
   return [
+    ...blocksBox(p, c, 'sender', sender),
     variableBox(p, c, 'Sender variable', sender, tx),
     {
       title: 'TX port and field', who: [sender ?? 'No sender', txPorts(p, c)].filter(Boolean).join(' · '),
@@ -42,6 +64,7 @@ function boxes(p: Project, c: Choice): Box[] {
       link: receiver ? onSampling(p, receiver) : undefined,
     },
     variableBox(p, c, 'Receiver variable', receiver, rx),
+    ...blocksBox(p, c, 'receiver', receiver),
   ];
 }
 

@@ -13,6 +13,7 @@ import { analogSlow, busOf, choicesOf, frameText, missingOf, portOf, signalsOfLr
 import { Go, navigate, select } from '../lib/router';
 import type { Target } from '../../core/places';
 import { busesOf, deviceById, list } from '../../core/routing';
+import { softwareNote } from '../../core/endToEndBlocks';
 import { marginText } from '../../core/timing';
 import { outcomeWords, VERDICT } from '../../core/verdict';
 import { useInstances } from '../model/instances';
@@ -47,6 +48,7 @@ export function EndToEnd({ param, target }: ScreenProps) {
   const missing = choice ? missingOf(project, choice) : [];
   const open = values.filter((r) => r.verdict === 'fails' || (r.verdict === 'unknown' && r.key !== 'error'));
   const delay = choice?.route?.result;
+  const outside = choice && softwareNote(project, choice);
 
   return (
     <Page>
@@ -92,6 +94,7 @@ export function EndToEnd({ param, target }: ScreenProps) {
           {wanted.length > 0 && !found && <p className="warn" role="status">The path of this link is no longer there. Another one is shown.</p>}
           <Panel title="Result">
             <p><span className={`badge ${VERDICT[verdict].tone}`}><span aria-hidden="true">{VERDICT[verdict].icon} </span>{verdict}</span> {VERDICT[verdict].means}</p>
+            {outside && <p>Not in this result: {outside}</p>}
             {(open.length > 0 || delay?.late) && (
               <ul className="e2e-missing" aria-label="What keeps it from passing">
                 {delay?.late && <li>Delay: {outcomeWords(delay)}. Margin: {marginText(delay)}.</li>}

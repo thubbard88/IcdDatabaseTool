@@ -2,7 +2,7 @@
 
 Design for issue #445. This page says exactly what a chart does, as a numbered list of rules. The interpreter in `src/core/blocks/chart/step.ts` is the reference: the generated code (#446) has to do the same, step for step. Each rule has a test with its number in `test/blocks/chart/rules.test.ts`.
 
-Charts are stored, drawn and changed on the screen Blocks (#447), and Checks says their faults. They are not generated (#446) yet. Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
+Charts are stored, drawn and changed on the screen Blocks (#447), and Checks says their faults. Their C++ is made by `src/core/blocks/generate/chart.ts` (#446). Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
 
 ## 1. Words
 
@@ -251,8 +251,24 @@ Two lines do not run on each other. Numbers and words keep clear of states, arro
 
 | Open | Why, and who |
 |---|---|
-| `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) can add it |
+| Who reads `stateFault()` | The chart block has the function. The generated parent (#434) does not hand it on yet |
+| `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) compare the state with that of the interpreter instead |
 
 ## 11. Traces
 
 `test/fixtures/blocks/traces/chart` has each chart as `<chart>.chart.json`, and for it files `<chart>.<case>.trace` with the values at each step and what has to come out. They were worked out by hand from the rules. `inner` and `inner-times` are about inner transitions, `enumeration` is about R30, and `wide` about whole numbers of 64 bits. A value of an enumeration is its number, and its type is the one below it. `test/blocks/trace.ts` reads them. The tests of the generated code (#446) use the same files.
+
+## 12. The C++ (#446)
+
+A chart block gives its block header and one `.cpp` file. The class has `enum class State` with one value for each leaf state, `state()`, and `stateFault()`.
+
+- **One state is one `case`**, and each transition is one `if` in one function of its source. A case calls the functions of its states from the outermost to the leaf. So a transition of an outer state is in one place, and not copied into each substate. A comment has the ID, the names and the condition as typed.
+- **Times are counts of steps**, worked out from the step time of the block. A count stops at the number that the condition asks for.
+- **Numbers are those that are held** (R23), and not the typed text.
+- **Out ports are kept in the class** and written at every step, so `init()` brings back their first values.
+- **Damaged memory.** When the active state is a number that no state has, the chart uses none of its memory. It does in this same step what `init()` and a first step do (R2, R3): every out port gets its first value (R16), every count starts again, and the entry actions of the default states run. So after each step the chart is in a state of the diagram, and no out port keeps a value that nobody can explain. `stateFault()` is true from then on, until `init()` is called. What was wrong before is not known, so the chart does not go on as if nothing had happened: whoever calls the block reads `stateFault()` and decides what the system does. This finds only a wrong state. A memory that holds another state of the chart, or 0, which is the value before the first step, or a wrong count, looks right and is not found.
+- A chart with a fault that is an error (section 8) is not generated.
+- The file refuses `-ffast-math`. A chart has no arithmetic, so no joined multiplication and addition can change it.
+- A condition that is always true or always false is allowed (`x == x` for a whole number). GCC and clang warn of it (`-Wtype-limits`, `-Wtautological-compare`). These two are switched off from behind the includes to the end of that one `.cpp` file, so that the `if` stays as it was drawn. Every other warning stays on. That a condition can never be true is a fault of the diagram, and the code is not where a person would look for it: Checks does not say it yet.
+
+`test/cpp/cases/chart-traces` runs the traces through this C++. `test/blocks/generate/chart.test.ts` runs random charts against the interpreter, every comparison with every limit of every type, and a chart whose memory was damaged.
