@@ -1,0 +1,8 @@
+# Open question, first answer: as C++ and IEEE 754 have it.
+dt 0.01
+in a:float64 b:float64
+out eq:boolean ne:boolean lt:boolean le:boolean gt:boolean ge:boolean
+nan 1 | 0 1 0 0 0 0
+1 nan | 0 1 0 0 0 0
+nan nan | 0 1 0 0 0 0
+1 1 | 1 0 0 1 0 1

@@ -1,0 +1,7 @@
+# Also at the limits of the type.
+dt 0.01
+in a:int16 b:int16
+out eq:boolean ne:boolean lt:boolean le:boolean gt:boolean ge:boolean
+-32768 32767 | 0 1 1 1 0 0
+32767 32767 | 1 0 0 1 0 1
+32767 -32768 | 0 1 0 0 1 1

@@ -1,0 +1,9 @@
+# Open question, first answer: modulo 256. The constant is 3.
+dt 0.01
+in a:int8 b:int8 add:int8 sub:int8 neg:int8 abs:int8 min:int8 max:int8 mul:int8
+out add_ok:boolean sub_ok:boolean neg_ok:boolean abs_ok:boolean min_ok:boolean max_ok:boolean mul_ok:boolean
+5 -3 2 8 -5 5 -3 5 15 | 1 1 1 1 1 1 1
+# 200 - 256 = -56, and 300 - 256 = 44
+100 100 -56 0 -100 100 100 100 44 | 1 1 1 1 1 1 1
+# -128 has no positive counterpart. Its size is -128 again.
+-128 1 -127 127 -128 -128 -128 1 -128 | 1 1 1 1 1 1 1

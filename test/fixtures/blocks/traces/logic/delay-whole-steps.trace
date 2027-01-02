@@ -1,0 +1,26 @@
+# 2 s at 0.5 s are 4 steps. The step at which the value changes is step 1.
+dt 0.5
+in x:boolean
+out on:boolean off:boolean
+# Off delay: nothing true has come yet, so it is false.
+0 | 0 0
+1 | 0 1
+1 | 0 1
+1 | 0 1
+# On delay: a drop one step before the time. It begins again. Off delay: step 1 of false.
+0 | 0 1
+1 | 0 1
+1 | 0 1
+1 | 0 1
+1 | 1 1
+1 | 1 1
+0 | 0 1
+0 | 0 1
+0 | 0 1
+# Off delay: true again one step before the time. It begins again.
+1 | 0 1
+0 | 0 1
+0 | 0 1
+0 | 0 1
+0 | 0 0
+0 | 0 0
