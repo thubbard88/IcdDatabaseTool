@@ -55,8 +55,8 @@ describe('integers against the typed arrays of JavaScript', () => {
 
 describe('time delays against the history of the input', () => {
   const both = (time: number) => build({ x: 'boolean' }, { on: [{ kind: 'on-delay', time }, 'x'], off: [{ kind: 'off-delay', time }, 'x'] }, { y: ['boolean', 'on'], z: ['boolean', 'off'] });
-  // The number of steps is worked out by hand.
-  it.each([[0, 0.1, 1], [0.05, 0.1, 1], [0.1, 0.1, 1], [0.3, 0.1, 3], [0.31, 0.1, 4], [1, 0.3, 4], [0.7, 0.1, 7]])('%d s at %d s: %d steps', (time, dt, n) => {
+  // Worked out by hand: the number of values that have to be the same. The first and the last of 3 values are 2 steps apart.
+  it.each([[0, 0.1, 1], [0.05, 0.1, 2], [0.1, 0.1, 2], [0.3, 0.1, 4], [0.31, 0.1, 5], [1, 0.3, 5], [0.7, 0.1, 8]])('%d s at %d s: %d values', (time, dt, n) => {
     const next = random(n + 1);
     const xs = Array.from({ length: 400 }, () => { const on = next(2) === 1; return Array.from({ length: 1 + next(n + 2) }, () => on); }).flat();
     const got = run(both(time), dt, xs.map((x) => ({ x })));

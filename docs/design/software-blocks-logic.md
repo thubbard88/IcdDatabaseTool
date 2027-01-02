@@ -17,7 +17,7 @@ This page gives the meaning of every element of a logic block (#448). The evalua
 7. **Ports have numbers**, from 1. Each port has exactly one line. Two lines to one port are refused, and none of them is chosen.
 8. **Order**: an element is worked out after all that it reads. Of those that are ready, the one with the lowest permanent ID goes first, compared by its characters. The place in a list means nothing. So after a merge the same elements and lines give the same order, results and findings, however the lists were joined.
 9. **A loop needs a unit delay.** All other elements, time delays too, use the value of the same step.
-10. **A time** is reached at the first step k with k × dt ≥ T. It is rounded up to whole steps, never early: steps = ceil(T/dt − 1e-9 × max(1, T/dt)). 2 s at 0.01 s are 200 steps, 1 s at 0.3 s are 4. The step at which the value changes is step 1. So 2 s at 0.5 s is reached at the 4th step, which comes 1.5 s after the 1st. A block with a time delay needs a rate, and dt is the same at every step.
+10. **A time** passes between steps. At the step at which the value changes, 0 s have passed, and n steps later n × dt have passed. A time T is reached at the first step with n × dt ≥ T. It is rounded up to whole steps, never early: n = ceil(T/dt − 1e-9 × max(1, T/dt)). The small part taken away is only for the rounding error of the division. 2 s at 0.01 s is reached 200 steps after the change, that is at the 201st step with the new value. 1 s at 0.3 s is reached 4 steps after it. This follows the words of Stateflow, where [`duration`](https://www.mathworks.com/help/stateflow/ug/implement-time-based-logic.html) is the time elapsed since the condition became true. That documentation gives no example in steps. A block with a time delay needs a rate, and dt is the same at every step.
 
 ## 2. Gates
 
@@ -95,17 +95,18 @@ NAND, NOR and NXOR are an open question. Each would be one line in `types.ts`, `
 | 1 | 0 | 0 | 1 | 1 |
 | 1 | 1 | 0 | 0 | 0 |
 
-24. **On delay**: true when the value has been true for the whole time, this step too. False at once when the value is false. The count then begins again.
-25. **Off delay**: false when the value has been false for the whole time, this step too. True at once when the value is true. Before something true has come, it is false.
-26. A time of 0 s, or of one step or less, changes nothing. The count stops when the time is reached, so it cannot grow too large. A time of more than 100 million steps is refused, as in a chart: beyond that the slack of rule 10 is a large part of a step.
+24. **On delay**: true when the value has been true at every step since the time began, and the time is reached. False at once when the value is false. The count then begins again.
+25. **Off delay**: false when the value has been false at every step since the time began, and the time is reached. True at once when the value is true. Before something true has come, it is false.
+26. A time of 0 s changes nothing. Any longer time, up to one step, takes one step. The count stops when the time is reached, so it cannot grow too large. A time of more than 100 million steps is refused, as in a chart: beyond that the slack of rule 10 is a large part of a step.
 
 With 2 s at 0.5 s (4 steps):
 
-| Step | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| value | 0 | 1 | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
-| on delay | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 0 | 0 |
-| off delay | 0 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
+| Step | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| value | 0 | 1 | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| seconds since the change | | 0 | 0.5 | 1 | 1.5 | 2 | 0 | 0.5 | 1 | 1.5 | 2 |
+| on delay | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| off delay | 0 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
 
 27. **Unit delay**: gives what arrived at the step before. At the first step it gives its start value, which is used for each place of a vector. It states its type, length and unit, so that the types in a loop are known without guessing. What arrives has to be just that.
 
@@ -149,8 +150,8 @@ So for a signed type, negate and abs of the smallest value give the smallest val
 
 `abs(a − b) > limit`, on delay 2 s, then a latch with a reset. At dt = 0.01 s:
 
-- The fault comes at step 200 of the difference being over the limit, and not before.
-- A drop at step 199 starts the count again. The fault then comes at step 399.
+- The fault comes at the 201st step at which the difference is over the limit, 2 s after the first one, and not before.
+- A drop at step 200, one step before, starts the count again. The fault then comes at step 401.
 - A difference that is just the limit is not over it.
 - While the fault is still there, reset wins. Without reset the latch is set again at once.
 

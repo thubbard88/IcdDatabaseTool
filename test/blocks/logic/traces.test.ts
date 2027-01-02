@@ -66,7 +66,7 @@ it('the same logic with its lists shuffled gives the same order, the same traces
   }
 });
 
-it('the fault monitor at 0.01 s reaches 2 s at step 200, and a drop at step 199 starts it again', () => {
+it('the fault monitor at 0.01 s reaches 2 s at step 201, and a drop at step 200 starts it again', () => {
   const faultAt = (drop?: number) => {
     let memory = startMemory(faultMonitor, 0.01);
     for (let k = 1; k <= 1000; k++) {
@@ -76,9 +76,11 @@ it('the fault monitor at 0.01 s reaches 2 s at step 200, and a drop at step 199 
     }
     return undefined;
   };
-  expect(faultAt()).toBe(200);
-  expect(faultAt(199)).toBe(399);
-  expect(faultAt(200)).toBe(400);
+  // 200 steps of 0.01 s lie between step 1 and step 201. After a drop, step k + 1 is the first one again.
+  expect(faultAt()).toBe(201);
+  expect(faultAt(200)).toBe(401);
+  expect(faultAt(201)).toBe(402);
+  expect(faultAt(202)).toBe(201);
 });
 
 it('the reader refuses a trace that is not well formed, and names the line', () => {

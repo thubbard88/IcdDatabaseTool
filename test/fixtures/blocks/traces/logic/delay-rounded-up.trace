@@ -1,11 +1,13 @@
-# 1 s at 0.3 s is 3.33 steps, so it takes 4 steps (1.2 s). Never early.
+# 1 s at 0.3 s is 3.33 steps, so it takes 4 steps. Never early: after 3 steps only 0.9 s have passed, after 4 steps 1.2 s.
 dt 0.3
 in x:boolean
 out on:boolean off:boolean
 1 | 0 1
 1 | 0 1
 1 | 0 1
+1 | 0 1
 1 | 1 1
+0 | 0 1
 0 | 0 1
 0 | 0 1
 0 | 0 1

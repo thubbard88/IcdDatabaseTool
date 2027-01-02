@@ -66,6 +66,7 @@ export const DIAGRAMS: Record<string, Case> = {
   'delay-whole-steps': { logic: timed(2) },
   'delay-rounded-up': { logic: timed(1) },
   'delay-zero': { logic: timed(0) },
+  'delay-one-step': { logic: timed(0.5) },
   'delay-vector': { logic: build({ v: 'boolean[2]' }, { d1: [{ kind: 'on-delay', time: 1 }, 'v'], d2: [{ kind: 'off-delay', time: 1 }, 'v'] }, { on: ['boolean[2]', 'd1'], off: ['boolean[2]', 'd2'] }) },
   'unit-delay': { logic: build({ x: 'boolean', n: 'int32' }, { u1: [{ kind: 'unit-delay', type: 'boolean', start: true }, 'x'], u2: [{ kind: 'unit-delay', type: 'int32', start: 7 }, 'n'], c: is('==', 'u2', 'n') }, { before: ['boolean', 'u1'], same: ['boolean', 'c'] }) },
   'unit-delay-loop': { logic: build({ run: 'boolean' }, { flip: gate('XOR', 'last', 'run'), last: [{ kind: 'unit-delay', type: 'boolean', start: false }, 'flip'] }, { y: ['boolean', 'flip'] }) },

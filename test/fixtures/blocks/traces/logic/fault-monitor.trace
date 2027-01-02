@@ -1,16 +1,18 @@
-# abs(a - b) > 5 deg for 2 s, then latched. 2 s at 0.5 s are 4 steps. Reset wins.
+# abs(a - b) > 5 deg for 2 s, then latched. 2 s at 0.5 s are 4 steps, so the time is reached at the 5th step over the limit. Reset wins.
 dt 0.5
 in a:float64 b:float64 reset:boolean
 out over_now:boolean fault_out:boolean
 # Just at the limit is not over it.
 15 10 0 | 0 0
-# Over for 3 steps, then a drop one step before the time: no fault.
+# Over for 1.5 s, then a drop at the step that would have reached 2 s: no fault.
+16 10 0 | 1 0
 16 10 0 | 1 0
 16 10 0 | 1 0
 16 10 0 | 1 0
 15 10 0 | 0 0
-# Over for 4 steps, also with b above a: a fault at step 4.
+# Over for 2 s, also with b above a: a fault at the 5th step.
 10 16 0 | 1 0
+16 10 0 | 1 0
 16 10 0 | 1 0
 16 10 0 | 1 0
 16 10 0 | 1 1
@@ -21,6 +23,7 @@ out over_now:boolean fault_out:boolean
 10 10 1 | 0 0
 10 10 0 | 0 0
 # Reset wins while the fault is there. Without reset it comes back at once.
+16 10 0 | 1 0
 16 10 0 | 1 0
 16 10 0 | 1 0
 16 10 0 | 1 0

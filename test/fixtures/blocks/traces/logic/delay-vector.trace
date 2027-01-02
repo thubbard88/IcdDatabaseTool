@@ -1,8 +1,11 @@
-# 1 s at 0.5 s are 2 steps. Each place has a count of its own.
+# 1 s at 0.5 s are 2 steps, so the time is reached at the 3rd step. Each place has a count of its own.
 dt 0.5
 in v:boolean[2]
 out on:boolean[2] off:boolean[2]
 [1,0] | [0,0] [1,0]
+[1,1] | [0,0] [1,1]
 [1,1] | [1,0] [1,1]
 [0,1] | [0,1] [1,1]
+[0,0] | [0,0] [1,1]
 [0,0] | [0,0] [0,1]
+[0,0] | [0,0] [0,0]

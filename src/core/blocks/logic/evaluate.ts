@@ -27,7 +27,7 @@ export function startMemory(logic: Logic, dt: number): Memory {
       case 'edge': return [[e.id, []]];
       case 'on-delay': return all(0);
       // As if it had been false for long: it gives false until something true has come.
-      case 'off-delay': return all(stepsOf(e.time, dt));
+      case 'off-delay': return all(valuesFor(e.time, dt));
       case 'unit-delay': return all(written(e.type, e.start)!);
       default: return [];
     }
@@ -103,6 +103,12 @@ function each(shape: Shape, fed: readonly (readonly Scalar[])[], f: (values: Sca
   return Array.from({ length: shape.length ?? 1 }, (_, i) => f(fed.map((v) => (v.length === 1 ? v[0] : v[i])), i));
 }
 
+/**
+ * How many equal values in a row a time takes. At the first one no time has passed, so it is one more than the steps.
+ * 2 s at 0.01 s are 200 steps, and lie between value 1 and value 201.
+ */
+const valuesFor = (time: number, dt: number) => stepsOf(time, dt) + 1;
+
 type Pointwise = Exclude<LogicElement, { kind: Gate | 'unit-delay' | 'constant' }>;
 
 /** What an element gives for single values, and what it keeps for the next step, if it keeps anything. */
@@ -122,13 +128,13 @@ function one(e: Pointwise, type: NumberType, v: readonly Scalar[], held: Scalar 
       return [e.edge === 'rising' ? rising : e.edge === 'falling' ? falling : rising || falling, now];
     }
     case 'on-delay': {
-      // The steps since it became true, this one too. The count stops at the time, so it never grows too large.
-      const steps = stepsOf(e.time, dt), count = v[0] ? Math.min((held as number) + 1, steps) : 0;
-      return [v[0] === true && count >= steps, count];
+      // The true values in a row, this one too. The count stops at the time, so it never grows too large.
+      const most = valuesFor(e.time, dt), count = v[0] ? Math.min((held as number) + 1, most) : 0;
+      return [v[0] === true && count >= most, count];
     }
     case 'off-delay': {
-      const steps = stepsOf(e.time, dt), count = v[0] ? 0 : Math.min((held as number) + 1, steps);
-      return [v[0] === true || count < steps, count];
+      const most = valuesFor(e.time, dt), count = v[0] ? 0 : Math.min((held as number) + 1, most);
+      return [v[0] === true || count < most, count];
     }
     case 'multiply': return [arithmetic(e.kind, type, v[0], written(type, e.by)!, choices)];
     case 'add': case 'subtract': case 'min': case 'max': return [arithmetic(e.kind, type, v[0], v[1], choices)];

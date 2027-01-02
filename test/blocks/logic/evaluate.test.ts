@@ -41,10 +41,10 @@ describe('the open questions', () => {
   it('NaN: a broken sensor passes the fault monitor with the one answer, and is reported with the other', () => {
     const fault = (nan: 'as-cpp' | 'true') => {
       let memory = startMemory(faultMonitor, 0.5);
-      return [1, 2, 3, 4].map(() => { const now = step(faultMonitor, memory, { a: NaN, b: 0, reset: false }, 0.5, { nan, overflow: 'wrap' }); memory = now.memory; return now.outputs.fault_out; });
+      return [1, 2, 3, 4, 5].map(() => { const now = step(faultMonitor, memory, { a: NaN, b: 0, reset: false }, 0.5, { nan, overflow: 'wrap' }); memory = now.memory; return now.outputs.fault_out; });
     };
-    expect(fault('as-cpp')).toEqual([false, false, false, false]);
-    expect(fault('true')).toEqual([false, false, false, true]);
+    expect(fault('as-cpp')).toEqual([false, false, false, false, false]);
+    expect(fault('true')).toEqual([false, false, false, false, true]);
   });
   it.each([
     ['int8', 127n, -128n], ['int16', 32767n, -32768n], ['int32', 2147483647n, -2147483648n], ['int64', 2n ** 63n - 1n, -(2n ** 63n)],
