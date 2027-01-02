@@ -1,0 +1,94 @@
+// Block at_least_0_5. Generated from working copy on baseline B1. Do not edit.
+#include "icd_blocks/at_least_0_5.hpp"
+
+// Same numbers as the diagram. No -ffast-math. Build with -ffp-contract=off: the pragmas below ask for it too,
+// but clang does not listen to them when it is built with -ffp-contract=fast.
+#include <cfloat>
+#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
+#error "Build this file without -ffast-math and -ffinite-math-only."
+#endif
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#elif defined(__GNUC__)
+#pragma GCC optimize("fp-contract=off")
+#endif
+static_assert(FLT_EVAL_METHOD == 0, "float and double have to be computed in their own size");
+
+// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number.
+#if defined(__GNUC__)
+#pragma GCC diagnostic ignored "-Wtype-limits"
+#pragma GCC diagnostic ignored "-Wtautological-compare"
+#endif
+
+namespace icd_blocks::at_least_0_5 {
+
+// One step goes through the active states from the outermost inwards, and takes at most one transition. Each state gives:
+// the transitions that leave it, then its during actions, then its inner transitions. A transition of an outer state is in
+// one function, which each case of its substates calls. Nothing is repeated or looped over.
+
+void Block::init() {
+  state_ = State::NotStarted;
+  stateFault_ = false;
+  out_done = false;
+  held_ICD_BLK_000001_T000001_1 = 0U;
+}
+
+void Block::step(const In& in, const Out& out) {
+  if (state_ == State::NotStarted) {
+    // The first step only goes in (R2, R3).
+    enter_Wait(in);
+    state_ = State::Wait;
+  } else {
+    switch (state_) {
+      case State::Wait:
+        count_Wait(in);
+        // "Wait" (ICD-BLK-000001-S000001)
+        if (leave_Wait(in)) break;
+        break;
+      case State::Ready:
+        break;
+      default:  // not a state of the chart: the memory was damaged
+        stateFault_ = true;
+        state_ = State::NotStarted;
+        break;
+    }
+  }
+  out.done = out_done;
+}
+
+// The times of "Wait" (ICD-BLK-000001-S000001), before any transition is looked at (R19).
+void Block::count_Wait(const In& in) {
+  // transition ICD-BLK-000001-T000001: duration(a, sec) >= 2
+  if (in.a) {
+    if (held_ICD_BLK_000001_T000001_1 < 5U) ++held_ICD_BLK_000001_T000001_1;
+  } else {
+    held_ICD_BLK_000001_T000001_1 = 0U;
+  }
+}
+
+// Entering "Wait" (ICD-BLK-000001-S000001): its times start, then its entry actions.
+void Block::enter_Wait(const In& in) {
+  // transition ICD-BLK-000001-T000001: duration(a, sec) >= 2
+  held_ICD_BLK_000001_T000001_1 = 0U;
+  if (in.a) held_ICD_BLK_000001_T000001_1 = 1U;
+}
+
+// The transitions that leave "Wait" (ICD-BLK-000001-S000001), by their order. True when one is taken.
+bool Block::leave_Wait(const In& in) {
+  // Transition ICD-BLK-000001-T000001, order 1, from "Wait" to "Ready":
+  //   duration(a, sec) >= 2
+  if (held_ICD_BLK_000001_T000001_1 >= 5U) {
+    // enters "Ready" (ICD-BLK-000001-S000002)
+    enter_Ready(in);
+    state_ = State::Ready;
+    return true;
+  }
+  return false;
+}
+
+// Entering "Ready" (ICD-BLK-000001-S000002): its times start, then its entry actions.
+void Block::enter_Ready(const In&) {
+  out_done = true;
+}
+
+}  // namespace icd_blocks::at_least_0_5
