@@ -55,6 +55,21 @@ describe('the signs of a block', () => {
     expect(main().getByText(/Generated files: as generated from the saved project/)).toBeTruthy();
   });
 
+  it('are said on a chart and a logic block that is open', async () => {
+    const { go } = await open(`#/blocks?block=${BLOCK.monitor}`);
+    say(compared({ differences: [{ path: 'icd_blocks/exec/monitor.hpp', state: 'different', byHand: false }, { path: 'icd_blocks/exec/modes.hpp', state: 'missing', byHand: false }] }));
+    expect(main().getByText('Files: stale header')).toBeTruthy();
+    go(`#/blocks?block=${BLOCK.modes}`);
+    expect(main().getByText(/^Files: (stale header|not generated)$/)).toBeTruthy();
+  });
+
+  it('offers Open source in the menu of a code block', async () => {
+    await open(`#/blocks?block=${BLOCK.exec}&item=${BLOCK.filter}`);
+    fireEvent.contextMenu(box());
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open source' }));
+    expect(asked()).toEqual([{ type: 'blocks', session: 3, ask: 'open', block: BLOCK.filter }]);
+  });
+
   it('never say up to date where it could not be compared, and not of another opening', async () => {
     await open(at);
     say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], left: [], leftOut: [], older: [], unsaved: false } });
@@ -147,6 +162,7 @@ describe('the folders of the code', () => {
     act(() => void store().update((p) => ({ ...p, blockSettings: { ...p.blockSettings, sourceRoot: '../theirs' } })));
     fireEvent.click(within(main().getByRole('form', { name: 'Folders of the code' })).getByRole('button', { name: 'Apply' }));
     expect(store().project.blockSettings).toMatchObject({ sourceRoot: '../theirs', generatedFolder: '../gen' });
+    expect(main().getByText('Files that were generated into ../code/generated stay there. Remove that folder yourself.')).toBeTruthy();
   });
 
   it('says at the field what the host found of a saved folder', async () => {

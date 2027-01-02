@@ -21,6 +21,7 @@ import { sortFindings } from '../../core/dispositions';
 import { useAnalysis } from '../model/analysis';
 import { Types } from '../components/blocks/Types';
 import { useBlockEditing } from '../components/blocks/useBlockEditing';
+import { FilesSign } from '../components/blocks/source/BlockSource';
 import { filesSign } from '../lib/blockSigns';
 import { useBlockFiles } from '../model/blockFiles';
 import { LogicScreen } from '../components/logic/LogicScreen';
@@ -209,6 +210,7 @@ export function Blocks({ target }: { target?: Target }) {
           {open && <span aria-hidden="true">›</span>}
           <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
         </nav>
+        {open && <FilesSign blockId={open.id} />}
         {edit.bar}
       </div>
       {edit.forms}

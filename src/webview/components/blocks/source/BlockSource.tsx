@@ -1,5 +1,5 @@
 import type { SoftwareBlock } from '../../../../core/model/types';
-import { generatedWords, NOT_GENERATED, notCompared, OLDER, OLDER_HINT } from '../../../lib/blockSigns';
+import { filesSign, generatedWords, NOT_GENERATED, notCompared, OLDER, OLDER_HINT } from '../../../lib/blockSigns';
 import { Go } from '../../../lib/router';
 import { askBlocks, useBlockFiles } from '../../../model/blockFiles';
 import { useProject } from '../../../model/store';
@@ -30,4 +30,12 @@ export function BlockSource({ block }: { block: SoftwareBlock }) {
       <p role="status" className={said?.bad ? 'warn' : 'secondary'}>{about === block.id ? said?.text : undefined}</p>
     </>
   );
+}
+
+/** The words on a block about its files, beside the name of the block that is open. */
+export function FilesSign({ blockId }: { blockId: string }) {
+  const { project } = useProject();
+  const files = useBlockFiles();
+  const words = filesSign(project, files, blockId);
+  return words ? <span className="warn">Files: {words}</span> : null;
 }
