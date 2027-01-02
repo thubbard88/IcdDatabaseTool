@@ -6,6 +6,10 @@
 
 namespace icd_blocks_cases::exec::counter::icd_case {
 
+// A case can count time as the block does.
+using icd_blocks::exec::counter::Block;
+static_assert(Block::kStepSeconds == 0.125);
+
 inline bool askedOnce() {
   const int got = demo::asked;
   demo::asked = 0;

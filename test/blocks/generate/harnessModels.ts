@@ -41,7 +41,7 @@ export function functionHarness(): Project {
   return program([root, scale], types);
 }
 
-/** A class block that keeps a count, and reads its step through a call. */
+/** A class block that keeps a count, and reads its step through a call. It has its rate from its parent. */
 export function classHarness(): Project {
   const read = signature([], of('int32'));
   const counter = block(2, 'counter', 'code', [
@@ -50,7 +50,7 @@ export function classHarness(): Project {
     out('steps', of('uint32')),
     out('read_step', undefined, { call: read, calls: portId(1, 1) }),
   ], { parent: blockId(1), source: { form: 'class', symbol: 'demo::Counter' }, lowLevel: [{ id: 'LLR-7', title: 'Add the step while enabled' }] });
-  return program([block(1, 'exec', 'parent', [out('read_step', undefined, { call: read }), in_('enable', of('bool'))]), counter]);
+  return program([block(1, 'exec', 'parent', [out('read_step', undefined, { call: read }), in_('enable', of('bool'))], { rateHz: 8 }), counter]);
 }
 
 /** The generated files of the case of one block. `written`: the files that are written once, which the case has by hand. */

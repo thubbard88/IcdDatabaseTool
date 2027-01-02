@@ -47,7 +47,7 @@ function whole(n: bigint, unsigned: boolean): string {
 }
 
 /** A number as it is stored, as a literal of this basic type, or undefined when it does not fit. */
-function literal(base: string, text: string): string | undefined {
+export function literal(base: string, text: string): string | undefined {
   if (base === 'bool') return text === 'true' || text === 'false' ? text : undefined;
   const range = INTS[base];
   if (range) {

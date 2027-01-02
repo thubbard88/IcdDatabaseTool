@@ -19,6 +19,8 @@ class Block {
   };
 
  public:
+  /** Seconds from one step of this block to the next. In the diagram it runs at 10 Hz. */
+  static constexpr double kStepSeconds = 0.1;
   Block() = delete;
   /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
   static void step(const In& in, const Out& out, Ports_a0451f26);

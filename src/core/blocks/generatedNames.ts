@@ -42,10 +42,13 @@ type Use = Pick<BlockPort, 'direction' | 'call'>;
 /** What the class of a parent declares besides its ports, when it needs them. */
 const PARENT = ['stateFault', 'Parts', 'Signals', 'Children', 'Last', 'Counters', 'parts_', 'signals_', 'children_', 'last_', 'counters_'];
 
+/** The constant in the header of a code block with the time between two of its steps, in seconds. */
+export const STEP_SECONDS = 'kStepSeconds';
+
 /** Every name that the generated class `Block` of a block can declare, but for the port tag, the calls from outside, and what only a chart has for itself. */
 export function declaredNames(block: Form): readonly string[] {
   if (block.kind === 'parent') return [...(block.parent === undefined ? ['Inputs', 'Outputs'] : ['In', 'Out']), 'Block', 'init', 'step', ...PARENT];
-  return ['In', 'Out', 'Block', 'step', ...(block.kind === 'chart' ? ['stateFault'] : []), ...(block.kind === 'code' && block.source?.form !== 'class' ? [] : ['init'])];
+  return ['In', 'Out', 'Block', 'step', ...(block.kind === 'code' ? [STEP_SECONDS] : []), ...(block.kind === 'chart' ? ['stateFault'] : []), ...(block.kind === 'code' && block.source?.form !== 'class' ? [] : ['init'])];
 }
 
 /**

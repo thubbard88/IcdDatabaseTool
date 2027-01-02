@@ -740,6 +740,20 @@ What was tried with Apple clang 21 and GCC 16 (`-std=c++17 -Wall -Wextra -Werror
 
 So these are left: the cast and the out port that is not set, which only a test or a review finds; the last one; and, in a build without `-Wall`, a class without `override`. The harness catches the last two, as it calls `Block::step` and makes the object: it does not build. `make.hpp` is written with a comment that asks for `final` and `override`. #433 puts the table into `test/cpp`.
 
+**The step time.** The public part of a code block whose rate is known, its own or that of the block around it, has one constant:
+
+```cpp
+  /** Seconds from one step of this block to the next. In the diagram it runs at 50 Hz. */
+  static constexpr double kStepSeconds = 0.02;
+```
+
+- Hand code uses `kStepSeconds` and holds no number of its own, so a rate that is changed on the diagram reaches the code. Cases and tests read it as `Block::kStepSeconds`. Hand code that does not use it gets no warning.
+- The number is `dt` of [Rate](#rate) as a `double`, with all its digits.
+- Without a rate there is no constant, and code that asks for it does not compile.
+- It is not in the port tag: hand code that uses it is right at each rate. The text of the header changes, so the old file is stale (`different` with `--check`).
+- A call port that a code block provides cannot have this name, as a function of that name would hide the constant. All other names are free to use it.
+- Chart blocks, logic blocks and parents have none: nobody writes code for them.
+
 **Who calls** cannot name `In`, `Out` or the tag either. The calling code and the harness write braces, in the order of the ports: `Block::step({pitch, flags}, {nav_state}, {})`. Tried with both compilers. A port left out is refused. A variable of another number type is **not**: a `float` binds to `const double&` by a copy. So a line with two types must be an error before anything is generated (`block-line-type`).
 
 **Types** in `types.hpp`: a generated enumeration is `enum class Mode : std::uint8_t { Standby = 0, Active = 1 };`, by `place`. An existing type is `using Reason = ::nav::Reason;`, with its `static_assert`s. Tried with both compilers, as C++17 and C++20, with an enumeration, a struct, a template and a pointer: a number or a type that differs is refused. No number becomes an enumeration without a cast, so hand code cannot mix them up. A new value makes `-Wswitch` name each `switch` without it.

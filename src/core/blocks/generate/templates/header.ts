@@ -29,6 +29,9 @@ class Block {
   };
 
  public:
+{% for l in stepLines %}
+{{ l }}
+{% endfor %}
   Block() = delete;
   /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
   static void step(const In& in, const Out& out, {{ tag }});
@@ -53,6 +56,9 @@ class Block {
   Block& operator=(const Block&) = default;
 
  public:
+{% for l in stepLines %}
+{{ l }}
+{% endfor %}
   /** Hand code defines these two, with "final" on its class and "override" on each. */
   virtual void init() = 0;
   virtual void step(const In& in, const Out& out, {{ tag }}) = 0;

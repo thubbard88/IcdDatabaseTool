@@ -3,11 +3,12 @@ import { renderTemplate, type Context } from '../../jinja';
 import { once } from '../../once';
 import { sha256 } from '../../sha256';
 import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder } from '../find';
-import { blockNameFault, callNameRefusal, cppNameRefusal, parameterNameFault, takenRefusal } from '../generatedNames';
+import { blockNameFault, callNameRefusal, cppNameRefusal, parameterNameFault, STEP_SECONDS, takenRefusal } from '../generatedNames';
+import { rateOf, stepTimeOf } from '../order';
 import { disagreement, typeOfPort } from '../types';
 import { CALLS_TEMPLATE } from './templates/calls';
 import { HEADER_TEMPLATE } from './templates/header';
-import { banner, byPlace, commentLine, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
+import { banner, byPlace, commentLine, cppType, initialOf, isBasic, literal, typeReport, typeUseFault, type TypeReport } from './types';
 import { handsOn, producerOf } from './wiring';
 
 /**
@@ -249,6 +250,18 @@ const includesFor = (types: (DataType | undefined)[]): string[] => [
 /** What #434, #446 and #449 put into the header of a block that has memory or parts: lines of the private and the public part of the class. */
 export interface OwnParts { includes?: string[]; publicLines?: string[]; privateLines?: string[] }
 
+/**
+ * The step time of a code block, for hand code that counts time. Nothing without a rate, so that code that asks for it does not
+ * compile. It is not in the port tag: a changed rate changes the number, and no hand code has to be changed for it.
+ */
+function stepLines(p: Project, block: SoftwareBlock): string[] {
+  const step = literal('double', String(stepTimeOf(p, block.id)));
+  return step === undefined ? [] : [
+    `/** Seconds from one step of this block to the next. In the diagram it runs at ${rateOf(p, block.id)} Hz. */`,
+    `static constexpr double ${STEP_SECONDS} = ${step};`,
+  ].map((line) => `  ${line}`);
+}
+
 /** What the template of a block header is given. No name of a person, no path and no time is in it. */
 export function headerContext(p: Project, blockId: string, source: string, own: OwnParts = {}): { context: Context } | { leftOut: string } {
   const block = blockById(p, blockId);
@@ -300,6 +313,7 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
       tag: hand ? portTag(p, block) : '',
       inMembers,
       outMembers,
+      stepLines: hand ? stepLines(p, block) : [],
       publicLines: own.publicLines ?? [],
       privateLines: own.privateLines ?? [],
     },

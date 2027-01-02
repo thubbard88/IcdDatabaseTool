@@ -1,0 +1,4 @@
+{
+  "gcc": "'kStepSeconds' was not declared in this scope",
+  "clang": "use of undeclared identifier 'kStepSeconds'"
+}

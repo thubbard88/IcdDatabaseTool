@@ -37,7 +37,7 @@ inline bool used(const icd_blocks::types::zz_struct& s) { return s.zz_member == 
 const RULES = { zz_function: blockNameFault, zz_class: blockNameFault, zz_parent: blockNameFault, zz_chart: blockNameFault, zz_struct: typeNameFault, zz_enum: typeNameFault, zz_member: cppNameRefusal, zz_value: cppNameRefusal, zz_parameter: (name: string) => parameterNameFault(p.blocks![0], { direction: 'in', call }, name) };
 const PLACES = Object.keys(RULES) as (keyof typeof RULES)[];
 /** Words of <windows.h>, macros with parameters, names like a macro, and names that the generated code has: they compile. */
-const FREE = ['min', 'max', 'small', 'near', 'far', 'interface', 'assert', 'offsetof', 'INT8_C', 'major', 'htonl', 'ERROR', 'SIGNAL', 'EMPTY', '_x', 'in', 'out', 'init', 'step', 'made', 'signals_', 'int8_t', 'array'];
+const FREE = ['min', 'max', 'small', 'near', 'far', 'interface', 'assert', 'offsetof', 'INT8_C', 'major', 'htonl', 'ERROR', 'SIGNAL', 'EMPTY', '_x', 'in', 'out', 'init', 'step', 'made', 'signals_', 'kStepSeconds', 'int8_t', 'array'];
 
 describe.skipIf(version === undefined)('the names that the compiler refuses', () => {
   const plain = macrosHere().filter((n) => !n.includes('__') && !/^_[A-Z]/.test(n));

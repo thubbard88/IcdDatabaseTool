@@ -109,7 +109,7 @@ export function formsProgram(): Project {
   return { ...p, blocks: [...p.blocks!, inner].sort((a, b) => (a.id < b.id ? -1 : 1)) };
 }
 
-/** The blocks that the files which must not compile are written against. */
+/** The blocks that the files which must not compile are written against. Only `uses` has a rate. */
 export function refusedProgram(): Project {
   const types = [
     enumeration(1, 'Reason', 'uint16', [['None', '0'], ['Lost', '700']], { header: 'types/nav.hpp', cppName: 'nav::Reason' }),
@@ -117,7 +117,7 @@ export function refusedProgram(): Project {
   ];
   const nav = block(2, 'nav_filter', 'code', [in_('pitch', of('double'), { from: portId(1, 1) }), in_('flags', of('uint8', { length: 4 }), { from: portId(1, 2) }), out('alt', of('double'))], { parent: blockId(1) });
   const alt = block(3, 'alt_filter', 'code', [in_('value', of('double'), { from: portId(2, 3) }), out('altitude', of('double'))], { parent: blockId(1), source: { form: 'class' } });
-  const uses = block(4, 'uses', 'code', [in_('reason', of(typeId(1)), { optional: true }), in_('state', of(typeId(2)), { optional: true })], { parent: blockId(1) });
+  const uses = block(4, 'uses', 'code', [in_('reason', of(typeId(1)), { optional: true }), in_('state', of(typeId(2)), { optional: true })], { parent: blockId(1), rateHz: 50 });
   return program([block(1, 'exec', 'parent', [in_('pitch', of('double')), in_('flags', of('uint8', { length: 4 }))]), nav, alt, uses], types);
 }
 

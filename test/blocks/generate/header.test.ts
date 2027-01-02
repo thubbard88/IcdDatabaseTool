@@ -136,6 +136,46 @@ describe('the port tag', () => {
   });
 });
 
+describe('the step time in the header of a code block', () => {
+  /** A root at a rate, a parent inside without one, and in it a block of this kind. */
+  const at = (root: number | undefined, own?: number, more: Partial<SoftwareBlock> = {}): Project => program([
+    block(1, 'exec', 'parent', [], root === undefined ? {} : { rateHz: root }),
+    block(2, 'stage', 'parent', [], { parent: blockId(1) }),
+    block(3, 'work', 'code', [], { parent: blockId(2), ...(own !== undefined && { rateHz: own }), ...more }),
+  ]);
+  const said = (p: Project, n = 3) => /^ {2}static constexpr double kStepSeconds = (.*);$/m.exec(made(p, n))?.[1];
+
+  it.each(['function', 'class'] as const)('is a public constant with the rate beside it: %s', (form) => {
+    const text = made(at(100, 50, { source: { form } }), 3);
+    expect(text).toContain([' public:', '  /** Seconds from one step of this block to the next. In the diagram it runs at 50 Hz. */', '  static constexpr double kStepSeconds = 0.02;', ''].join('\n'));
+  });
+
+  it('is that of the parent for a block without a rate, and follows a changed rate without another port tag', () => {
+    expect([said(at(50)), said(at(50, 10)), said(at(10))]).toEqual(['0.02', '0.1', '0.1']);
+    expect(made(at(50), 3)).toContain('runs at 50 Hz');
+    const tag = (p: Project) => portTag(p, p.blocks![2]);
+    expect(tag(at(10))).toBe(tag(at(50)));
+  });
+
+  it('is a double to the last digit, for each rate', () => {
+    for (const rate of [1, 0.5, 3, 30, 60, 400, 33.3, 1e7, 1e-22]) {
+      const text = said(at(rate))!;
+      expect([rate, Number(text)]).toEqual([rate, 1 / rate]);
+      expect(text).toMatch(/[.e]/);
+    }
+  });
+
+  it('is left out without a rate, and with one that is none', () => {
+    for (const rate of [undefined, 0, -5, NaN, Infinity, 1e-310]) expect([rate, made(at(rate), 3).includes('class Block'), made(at(rate), 3).includes('kStepSeconds')]).toEqual([rate, true, false]);
+  });
+
+  it('is only in the header of a code block', () => {
+    expect(made(at(50), 1)).not.toContain('kStepSeconds');
+    expect(made(at(50), 2)).not.toContain('kStepSeconds');
+    for (const kind of ['chart', 'logic'] as const) expect(made(at(50, undefined, { kind }), 3)).not.toContain('kStepSeconds');
+  });
+});
+
 describe('the port tag and what hand code does not see', () => {
   const types = [
     enumeration(1, 'Mode', 'uint8', [['Off', '0'], ['On', '1']]),

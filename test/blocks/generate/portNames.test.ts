@@ -47,7 +47,7 @@ function declaredIn(b: SoftwareBlock): string[] {
   const path = `icd_blocks/${[...(b.parent === blockId(2) ? ['exec', 'mid'] : b.parent ? ['exec'] : []), b.name].join('/')}.hpp`;
   const text = files[path].replace(/\/\*.*?\*\//gs, '').replace(/\/\/.*/g, '');
   const body = /\nclass Block[^{]*\{\n(.*)\n\};/s.exec(text)![1].replace(/(struct \w+) \{(\};|.*?\n  \};)/gs, '$1');
-  const names = body.split('\n').flatMap((line) => /struct (\w+)/.exec(line)?.[1] ?? /(\w+|operator=)\(/.exec(line)?.[1] ?? /(\w+)(\{\})?;/.exec(line)?.[1] ?? []);
+  const names = body.split('\n').flatMap((line) => /struct (\w+)/.exec(line)?.[1] ?? /(\w+|operator=)\(/.exec(line)?.[1] ?? /constexpr double (\w+)/.exec(line)?.[1] ?? /(\w+)(\{\})?;/.exec(line)?.[1] ?? []);
   // The class itself, and not the port tag or a call from outside.
   return [...new Set(['Block', ...names])].filter((n) => !/^(Ports_|zz_|operator=)/.test(n)).sort();
 }
@@ -78,6 +78,7 @@ class HAND_Keeper final : public icd_blocks::exec::mid::keeper::Block, public ic
 };
 void HAND_Keeper::init() {}
 void HAND_Keeper::step(const In& in, const Out& out, ${tag('icd_blocks/exec/mid/keeper.hpp')}) {
+  static_assert(kStepSeconds == 0.01);
   out.zz_keeper_out = static_cast<std::int32_t>(in.zz_keeper_in);
   in.zz_keeper_call.zz_root_call(2);
 }
@@ -99,7 +100,7 @@ describe.skipIf(version === undefined)('the names that a port cannot have', () =
     const all = ports.flatMap(({ b, x }) => NAMES.filter((name) => !(x.call && (name === 'init' || name === 'step')) && !(x.name === 'zz_root_provides' && name === 'stateFault')).map((name) => ({ x, name, taken: takenNames(b, x).includes(name) })));
     const found = await refused(all);
     expect(all.filter((_, i) => found.has(i)).map(text)).toEqual(all.filter((a) => a.taken).map(text));
-    expect(found.size).toBe(16);
+    expect(found.size).toBe(17);
   });
 });
 
