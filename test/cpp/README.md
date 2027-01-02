@@ -7,8 +7,12 @@ Do the C++ files compile without warnings, and do they do what is expected? The 
 | With | Command | Checks |
 |---|---|---|
 | The script, without Bazel | `npm run cpp-check` | all cases, with every compiler that it finds |
-| The same, as CI would | `npm run cpp-check -- --require` | no compiler is a failure, not a skip |
+| The same, as CI would | `npm run cpp-check -- --require` | as above; GCC or clang missing is a failure |
 | Bazel, in `test/cpp` | `bazel test //... --jobs=2` | the cases in `cases/`, with the compiler that Bazel picks |
+
+The script and Bazel compile every case as C++17 and as C++20, with `-Wall -Wextra -Werror -pedantic`.
+
+CI needs GCC and clang. On macOS `c++` and `g++` are clang. So name a real GCC, for example from Homebrew: `npm run cpp-check -- --require --compilers g++-16,clang++`.
 
 The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm test` does not compile any of these files.
 
@@ -20,6 +24,11 @@ The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm 
 - `expected.txt`: what it must print. It cannot be empty.
 - other `.cpp`, `.h` and `.hpp` files: the block.
 - `BUILD.bazel`: always the same two lines, as in the other cases. It lists no file.
+- `no-fp-contract`, empty: only for chart and logic cases. The case is then compiled with `-ffp-contract=off`, as their libraries are.
+
+Each header of a case is also compiled by itself. So a header includes what it uses.
+
+Files that the workbench generates are written into a copy of the case before the compile, by the functions in `GENERATORS` in the script: one line for each generator. One that writes no file into any case is a failure. The list is empty now. Bazel does not run them.
 
 `mustNotCompile/<name>/`:
 
@@ -27,11 +36,11 @@ The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm 
 - `right.cpp`: the same without the mistake. It must compile.
 - `errors.json`: a text that the compiler error must have, for `gcc` and for `clang`. Without it, a typing mistake in `wrong.cpp` would pass as success. Name the function in it: clang does not tell which parameter is wrong, and gcc does.
 
-The script stops with exit code 2 when a folder or a C++ file lies where nobody reads it, such as `mustNotCompiles/` or `block.cc`. A header that no `.cpp` file includes is not compiled and not reported.
+The script stops with exit code 2 when a folder or a C++ file lies where nobody reads it, such as `mustNotCompiles/` or `block.cc`, and when a case has a file without an ending that is not `no-fp-contract`.
 
 Write a body with the namespace in the name (`void standIn::step(...)`). Inside `namespace standIn { }`, other parameters give no error when the file is compiled: they make a second function, and only the linker finds that one is missing.
 
-These cases are checked by the script only. Bazel has no simple built-in way to expect that a compile fails.
+These cases are checked by the script only. Bazel has no simple built-in way to expect that a compile fails. Their headers are not compiled by themselves, as a header may be the thing that has to be refused.
 
 ## Not done
 

@@ -243,7 +243,7 @@ Root blocks are not joined by lines. They are separate programs, and what passes
 | Whole numbers | Exact in all 64 bits, in charts **and** in logic. The evaluators hold `int64` and `uint64` as `bigint`, as `logic/basics.ts` does. Charts refuse numbers beyond 2^53 today (rule R28): #445 changes that when it is joined |
 | Arrays | A fixed length, 1 to 65,535. `float[1]` is not `float`. A list of changing length is a struct with an array and a count. `initial` is for each element |
 | A struct as `initial` | Not possible on a port. Its members have initial values of their own, or the type has one |
-| A requirement that is high and low level | An ID may match both lists of `requirementLevels`. It is then both: owned by one block, and allocated to any. #443 and #444 hold the level as a list |
+| A requirement that is high and low level | In `requirementLevels` the longest entry that fits an ID or a file wins. When the longest of both lists are equally long, such as the same entry in both, the requirement is both: owned by one block, and allocated to any. #443 and #444 hold the level as a list |
 
 ### Enumerations
 

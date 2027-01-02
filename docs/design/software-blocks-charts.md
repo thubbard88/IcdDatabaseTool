@@ -2,7 +2,7 @@
 
 Design for issue #445. This page says exactly what a chart does, as a numbered list of rules. The interpreter in `src/core/blocks/chart/step.ts` is the reference: the generated code (#446) has to do the same, step for step. Each rule has a test with its number in `test/blocks/chart/rules.test.ts`.
 
-This is the early part of #445. Charts are not stored, not in Checks, not drawn and not generated yet. Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
+Charts are not stored, not in Checks, not drawn and not generated yet: see [section 10](#10-still-open). Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
 
 ## 1. Words
 
@@ -48,8 +48,8 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 - **R12** A transition leaves every active state up to the innermost state that holds both the source and the target. That one is not left: no exit, no entry, and its times go on.
 - **R13** A transition from a state to itself leaves the state and enters it again. Exit and entry actions run, its times start again, and its substates start at the default transition.
 - **R14** A transition between a state and a state inside it, in either direction, does not leave the outer one. Its exit and entry actions do not run, and its times go on. An inner transition leaves all active states inside the source and enters the target. This holds also when the target is active already, or is inside a substate that is active: they are left and entered again, with exit and entry actions, and their times start again. With a condition that stays true, this happens at every step. From a substate to its outer state, the outer state starts again at its default transition.
-- **R15** An action sets an out port to a number, to true or false, or to the value that an in port has at this step. One list (entry, during or exit of one state) sets a port at most once. When several states set the same port in one step, the last one in the order of R11 wins.
-- **R16** An out port that no action sets in a step keeps its value. Before it is set for the first time it is 0 or false.
+- **R15** An action sets an out port to a number, to true or false, to a value of an enumeration, or to the value that an in port has at this step. One list (entry, during or exit of one state) sets a port at most once. When several states set the same port in one step, the last one in the order of R11 wins.
+- **R16** An out port that no action sets in a step keeps its value. Before it is set for the first time it has the first value of the port. When none is given, that is 0 or false, and for an enumeration the value with the number 0. An enumeration without such a value needs a first value, or the chart does not run.
 
 ### Time
 
@@ -62,16 +62,24 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 
 ### Values
 
-- **R23** A number in the text takes the type of the port that it is compared with, or that it is given to. For a float32 port, `0.1` is the nearest float32 and not the nearest float64. The value of a float32 in port is rounded in the same way.
-- **R24** A comparison needs two numbers of the same type and the same unit. Nothing is converted.
+- **R23** A number in the text takes the type of the port that it is compared with, or that it is given to. For a float32 port, `0.1` is the nearest float32 and not the nearest float64. The text is read as a float64 first and then rounded. In rare cases, as with `1.0000000596046448`, that is the float32 beside the nearest one. So the generated code (#446) writes the value that is held, and not the text. The value of a float32 in port is rounded in the same way. A number that is not 0 and would become 0 is refused, and so is one that is too large.
+- **R24** A comparison needs two numbers of the same type and the same unit. Nothing is converted. For enumerations see R30.
 - **R25** With NaN, every comparison is false and only `!=` is true, as in C++. Decided by the owner on 2027-01-01, see section 5.
 - **R26** `!` goes before comparisons, comparisons before `&&`, and `&&` before `||`, as in C++. Conditions change nothing, and durations are counted before (R19). So nobody can see whether the second side of `&&` or `||` was worked out.
 - **R27** A condition reads only the in ports, as they are at this step. It cannot read an out port.
-- **R28** A value of an in port that is missing or does not fit its type stops the interpreter: 300 for an int8, 1.5 for an int32, 1e39 for a float32. It is never guessed and never cut. A float port can hold NaN and infinity. A whole number beyond 2^53 is refused too, because the interpreter cannot hold it exactly.
+- **R28** A value of an in port that is missing or does not fit its type stops the interpreter: 300 for an int8, 1.5 for an int32, 1e39 for a float32. It is never guessed and never cut. A float port can hold NaN and infinity. Whole numbers are exact in all 64 bits, in ports, conditions and actions: `x > 9007199254740992` is true for the next whole number. The interpreter holds an int64 and a uint64 as a `bigint`, as logic blocks do, and refuses a `number` for them. A chart has no arithmetic, so nothing in it wraps around.
 
 ### Two people change one chart
 
 - **R29** The place in a list never has a meaning. States and transitions have permanent IDs, the order of transitions is a number, and the default transition is a reference to a state. With its lists in another order, a chart gives the same steps and the same faults. If two people add a transition of one state and one sort with the same order, or set the same port in the same list, the joined chart does not run until a person has decided.
+
+### Enumerations
+
+- **R30** A value of an enumeration is written with its type: `mode == Mode::Standby`. A name alone is always a port, so a port and a value can have one name. An enumeration is compared only with a value of its own type, or with an in port of the same type, and only by `==` and `!=`. It has no order and is never a number. An action sets an out port to a value, or to an in port of the same type. What is compared and handed on is the number. Hand code can put in a number that no value has: then `==` is false for each value and `!=` is true, as in C++, and an action hands the number on. A number that the type below it cannot hold is refused (R28).
+
+### A number and its unit
+
+- **R31** A number in a condition or an action belongs to the unit that its port had when it was written. That unit is stored beside it: in `units` of the transition, by the ID of the port, and in `unit` of the action. A port without a unit is not in `units`, and an action on one has no `unit`. When the port has another unit now, got one, or lost its own, the chart does not run until a person has changed or confirmed the number. Two names of one unit are the same unit. Nothing is converted. Two ports that are compared need no such note (R24), and a time has its unit in the text.
 
 ## 3. The exact step of a time
 
@@ -104,7 +112,8 @@ What the functions of `steps.ts` do with odd values:
 condition  = all { "||" all }
 all        = comparison { "&&" comparison }
 comparison = single [ ("==" | "!=" | "<" | "<=" | ">" | ">=") single ]
-single     = "!" single | "(" condition ")" | duration | after | port | number | "true" | "false"
+single     = "!" single | "(" condition ")" | duration | after | port | number | value | "true" | "false"
+value      = type "::" name
 duration   = "duration" "(" condition [ "," unit ] ")" (">" | ">=" | "<" | "<=") time
 after      = "after" "(" time "," unit ")"
 unit       = "sec" | "msec" | "usec"
@@ -117,10 +126,13 @@ Refused on purpose, because it is easy to read it wrong:
 - `a < x < b`. Write `a < x && x < b`.
 - `!duration(c, sec) > 2`. In C++ the `!` belongs to the duration. Write `!(duration(c, sec) > 2)`.
 - `flag == true`. Write `flag` or `!flag`.
+- `mode == Standby`. Write `mode == Mode::Standby`. `mode == 1` and `mode < Mode::Active` are refused too.
+
+**New names.** `renameInChart(chart, renamed)` in `src/core/blocks/chart/rename.ts` rewrites ports, types and values in all conditions and actions of a chart. It goes by whole words and does not read the condition, so a text with a mistake is rewritten too. A word before `::` is a type, one after it is a value, and every other one is a port. The words `true`, `false`, `duration` and `after`, and a unit behind a comma, are never taken for a port. The edits of #429 call it: for one chart when a port gets a new name, for all charts when a type or a value does.
 
 ## 5. NaN: decided
 
-Decided by the owner on 2027-01-01, for the time being, for charts and logic blocks alike: NaN is compared as in C++. Every comparison is false, only `!=` is true. `compare` in `src/core/blocks/chart/compare.ts` is the one function that compares. Whoever wants NaN handled draws it.
+Decided by the owner on 2027-01-01, for the time being, for charts and logic blocks alike: NaN is compared as in C++. Every comparison is false, only `!=` is true. `compareNan` in `src/core/blocks/logic/values.ts` is the one function that says it, for both. Whoever wants NaN handled draws it.
 
 So `!(x > 5)` is **true** when x is NaN, and can lead to a transition. The language can catch it, because only NaN is not equal to itself:
 
@@ -200,7 +212,8 @@ Sources, all by The MathWorks:
 - Decided by the owner: state machines as in Stateflow. So a transition from a state to its own substate is an inner transition (R5, R14).
 - Out ports that no action sets keep their value (R16). Stateflow can do both.
 - `after(2, sec)` on an inner transition stays true after 2 s, because its source is not left (R14). The target is then left and entered again at every step, and the transitions of the states inside are never looked at. Most often a transition between the substates is meant.
-- This holds for every inner transition with a condition that stays true. `chartFaults` does not warn about it yet.
+- This holds for every inner transition with a condition that stays true. `chartFaults` warns when that follows from the condition alone: it is always true, or it waits with `after` and needs no in port. It does **not** warn about `A->C [a]`, or about one with `duration`: both can stay true for a long time too, but nobody can say so without knowing the in ports, and a person can want it as a reset.
+- Settled: a transition from a substate to its outer state does not leave the outer state (R14). Stateflow leaves it when the arrow ends at the outer edge, see line 6 of the table in section 6. So a chart that is copied by hand from there can act differently. The editor (#447) says it in words. To start the outer state again, draw a transition from the outer state to itself (R13).
 - The step that takes an inner transition has run the during actions of its source already. The step that takes a transition out of the state has not (R10). When such a during action and an entry action inside set the same out port, the entry action wins (R11, R15), but only at the step that enters.
 - A chain of three always-true transitions takes three steps (R6).
 
@@ -208,8 +221,8 @@ Sources, all by The MathWorks:
 
 `chartFaults` in `src/core/blocks/chart/faults.ts`. With a fault marked **stops**, the meaning is not clear and the interpreter refuses to run.
 
-- **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same order twice in one sort of one state, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a time of too many steps; a step time that is 0, negative or not finite.
-- Others: a state that no way leads to; an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
+- **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same order twice in one sort of one state, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a number that was written for another unit (R31); an out port without a usable first value (R16); a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a time of too many steps; a step time that is 0, negative or not finite.
+- Others: a state that no way leads to; an inner transition whose condition stays true by itself (section 7); an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
 
 "No way leads to" looks only at the transitions, not at whether a condition can ever be true.
 
@@ -217,22 +230,17 @@ Sources, all by The MathWorks:
 
 Parallel states, history junctions, connective junctions, events, graphical functions, actions on transitions, arithmetic in conditions, lists and structs as ports of a chart, `before`, `every`, `at`, `count`, `temporalCount`, `elapsed` and `tick`.
 
-## 10. The join with `software-blocks.md`
+## 10. Still open
 
-Names and shapes are those of that page: `start`, `outer`, `order`, an ID for each action, `parseCondition`, `startChart`, `stepChart`, `chartFaults`, `stepsOf`, `stepsPast`. What does not fit yet:
+What the early part left to the join with [software-blocks.md](software-blocks.md) and is settled now, is in the rules above. This is left:
 
-| There | Here, and why |
+| Open | Why, and who |
 |---|---|
-| `ports` are in the block, not in `Chart` | `Chart` has them too. `startChart(chart)` and `stepChart(chart, …)` need the types of the ports: for the first value, for float32, and to refuse a wrong value |
-| `chartFaults(block)` | `chartFaults(chart, dt)`. The step time follows from the rate of an outer block, so the block alone does not say it. Each answer has a kind, IDs, a sentence, and whether it stops the chart |
-| `bool`, `float`, `double`; the unit inside the type; ports with ID and place | `boolean`, `float32`, `float64`, as `src/core/units.ts` has them; the unit beside the type; ports with a name only |
-| `stepsOf` gives 0 for a time below a billionth of a step | 1. Else a duration would be over while its condition is false |
-| `order` counts "among those that leave one state", and two with one order are an error | It counts in two sorts (R7). When a person moves the end of a transition, its sort can change, and then its order can be there twice |
-| A block without times needs no rate | `stepChart` always needs a `dt` (R22). For a chart without times any number above 0 gives the same steps |
-| Values are text, so that 64-bit values stay exact | A whole number beyond 2^53 is refused (R28) |
-
-**Enumerations** come later: a condition then compares an enum port with the name of a value. There is room for it. The parser reads a bare name only as a name, and `conditionTypes.ts` alone says that it is a port. To be decided then: what a name means that is both a port and a value.
+| `chartOf(p, blockId)`, the rule `chart` in `checks/charts.ts`, and the tests of stored charts | They need the records (#428) and `valueTypeOf` (#430). `chartOf` gives each port its ID, name, direction, the type in the words of `src/core/units.ts`, its unit and its first value. For an enumeration the type is the one below it, and `enumeration` has the ID, the name and the values with their numbers |
+| `port` of an action | Settled: in the record (#428) it is the **permanent ID** of the out port. In this code it is the name, and `chartOf` turns the ID into the name. Not built yet. `renameInChart` is right for both: an ID is never the name of a port, so it stays as it is |
+| `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) can add it |
+| The six comparisons are written twice: `chart/compare.ts` and `logic/elements/compare.ts`. Reading a typed number as its type too, once `logic/values.ts` takes text | What a NaN gives is one function already. The rest can become one when #448 is joined |
 
 ## 11. Traces
 
-`test/fixtures/blocks/traces/chart` has each chart as `<chart>.chart.json`, and for it files `<chart>.<case>.trace` with the values at each step and what has to come out. They were worked out by hand from the rules. `inner` and `inner-times` are about inner transitions. `test/blocks/trace.ts` reads them. The tests of the generated code (#446) use the same files.
+`test/fixtures/blocks/traces/chart` has each chart as `<chart>.chart.json`, and for it files `<chart>.<case>.trace` with the values at each step and what has to come out. They were worked out by hand from the rules. `inner` and `inner-times` are about inner transitions, `enumeration` is about R30, and `wide` about whole numbers of 64 bits. A value of an enumeration is its number, and its type is the one below it. `test/blocks/trace.ts` reads them. The tests of the generated code (#446) use the same files.

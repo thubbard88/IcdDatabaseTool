@@ -1,0 +1,17 @@
+# A value of an enumeration is its number, and the type is the one below it: Mode has Standby 1, Active 2 and Failed 200.
+# Worked out by hand from R16 and R30. No value has the numbers 0 and 7.
+dt 1
+in wanted:uint8
+out mode:uint8 echo:uint8
+# The first step only goes in. echo begins as Failed, because its first value says so.
+2 | 1 200
+1 | 1 200
+# 7 is not Active.
+7 | 1 200
+2 | 2 200
+2 | 2 2
+200 | 2 200
+# 7 is neither Active nor Failed, so Running is left, and its during action does not run.
+7 | 1 200
+0 | 1 200
+2 | 2 200

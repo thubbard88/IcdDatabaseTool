@@ -7,11 +7,13 @@ import type { Chart, ChartAction, ChartTransition } from '../../../src/core/bloc
  * So a fault in step.ts, in the parser or in the rounding shows as a difference.
  */
 const UNIT = { sec: 1_000_000, msec: 1_000, usec: 1 };
+/** A value of an enumeration, with its number. */
+interface Named { name: string; number: number }
 type Order = '<' | '<=' | '>' | '>=';
 interface Time { time: number; unit: keyof typeof UNIT }
 export type Term =
   | { is: 'port'; port: string }
-  | { is: 'compare'; port: string; sign: Order | '==' | '!='; with: number | string }
+  | { is: 'compare'; port: string; sign: Order | '==' | '!='; with: number | string | bigint | Named }
   | { is: 'not'; of: Term }
   | { is: 'and' | 'or'; of: [Term, Term] }
   | { is: 'after' } & Time
@@ -21,7 +23,7 @@ export type Term =
 export function written(t: Term): string {
   switch (t.is) {
     case 'port': return t.port;
-    case 'compare': return `${t.port} ${t.sign} ${t.with}`;
+    case 'compare': return `${t.port} ${t.sign} ${typeof t.with === 'object' ? t.with.name : t.with}`;
     case 'not': return `!(${written(t.of)})`;
     case 'and': return `(${written(t.of[0])}) && (${written(t.of[1])})`;
     case 'or': return `(${written(t.of[0])}) || (${written(t.of[1])})`;
@@ -30,7 +32,7 @@ export function written(t: Term): string {
   }
 }
 
-const compare = (a: number, sign: string, b: number) =>
+const compare = (a: number | bigint, sign: string, b: number | bigint) =>
   sign === '==' ? a === b : sign === '!=' ? a !== b : sign === '<' ? a < b : sign === '<=' ? a <= b : sign === '>' ? a > b : a >= b;
 
 /** The path of the active leaf and the out ports after each step, and the transition that was taken. `terms` has the condition of each transition, by its ID. */
@@ -53,7 +55,7 @@ export function runByRules(chart: Chart, terms: Record<string, Term | undefined>
     const holds = (t: Term, source: string): boolean => {
       switch (t.is) {
         case 'port': return row[t.port] as boolean;
-        case 'compare': return compare(row[t.port] as number, t.sign, typeof t.with === 'string' ? row[t.with] as number : asType(t.port, t.with)); // R23, R25
+        case 'compare': return compare(row[t.port] as number | bigint, t.sign, typeof t.with === 'string' ? row[t.with] as number | bigint : typeof t.with === 'object' ? t.with.number : typeof t.with === 'bigint' ? t.with : asType(t.port, t.with)); // R23, R25, R28, R30
         case 'not': return !holds(t.of, source);
         case 'and': return holds(t.of[0], source) && holds(t.of[1], source);
         case 'or': return holds(t.of[0], source) || holds(t.of[1], source);
