@@ -1,48 +1,77 @@
+import type { Finding } from '../../../core/checks/types';
 import { blockById, blockOfPort, linesOf, portById } from '../../../core/blocks/find';
 import { loops } from '../../../core/blocks/order';
 import type { Project } from '../../../core/model/types';
-import type { Finding } from '../../../core/checks/types';
+import type { Drawing } from './drawing';
 
-/** The worst level of the findings that lead to a block of the screen Blocks, by the ID of the block. One of a port counts for its block. */
-export function blockMarks(p: Project, findings: Finding[]): Map<string, 'Error' | 'Warning'> {
-  const out = new Map<string, 'Error' | 'Warning'>();
-  for (const f of findings) {
-    if (f.level === 'Info') continue;
-    for (const t of f.targets) {
-      const id = t.screen === 'blocks' ? /^ICD-BLK-\d+/.exec(t.target?.item ?? t.target?.block ?? '')?.[0] : undefined;
-      // A loop is said of one block, and marks all blocks in it.
-      for (const b of id ? [id, ...(f.rule === 'block-loop' ? loopOf(p, id).blocks : [])] : []) if (out.get(b) !== 'Error') out.set(b, f.level);
-    }
-  }
-  return out;
+/** A finding of the checks, as the screen Blocks says it. */
+export interface Mark { id: string; rule: string; level: 'Error' | 'Warning'; text: string; /** What is wrong, in a word, for the small box of a line. */ word?: string }
+export type Marks = ReadonlyMap<string, readonly Mark[]>;
+
+/**
+ * Where the findings stand on what is open, each in one place, the worst first. One about a line that is shown stands at the
+ * line, and not at the block whose port it feeds as well. One about a set order against the data is found at a line, but the
+ * block with that order is its cause, and says so already: it stands there. A loop is made by all lines that lead round in it,
+ * so each of them is marked, and one says the sentence. All else of a port counts for its block.
+ */
+export interface Placed {
+  blocks: Marks;
+  lines: Marks;
+  /** All of what has this ID, for the inspector. */
+  items: Marks;
 }
 
-export interface LineMark { level: 'Error' | 'Warning'; id: string; /** What is wrong, in a word. */ word?: string }
-const WORD: Record<string, string> = { 'block-loop': 'loop', 'block-rate': 'rates' };
-
-/** The blocks of the loop that this one is in, and the lines that lead round in it. */
-function loopOf(p: Project, blockId: string): { blocks: string[]; lines: string[] } {
-  const parent = blockById(p, blockId)?.parent;
-  const blocks = (parent === undefined ? undefined : loops(p, parent).find((group) => group.includes(blockId))) ?? [];
-  const lines = !blocks.length ? [] : linesOf(p, parent!)
-    .filter((l) => !l.call && !portById(p, l.to)?.delayed && blocks.includes(blockOfPort(l.from)!) && blocks.includes(blockOfPort(l.to)!))
-    .map((l) => l.id);
-  return { blocks, lines };
-}
-
-/** The findings that lead to a line, by the ID of the line, which is that of a port. A loop marks all its lines. The worst one of each. */
-export function lineMarks(p: Project, findings: Finding[]): Map<string, LineMark> {
-  const out = new Map<string, LineMark>();
-  const put = (line: string, f: Finding) => {
-    if (f.level !== 'Info' && out.get(line)?.level !== 'Error') out.set(line, { level: f.level, id: f.id, ...(WORD[f.rule] ? { word: WORD[f.rule] } : {}) });
+export function placeFindings(p: Project, findings: Finding[], open: string | undefined, drawing: Pick<Drawing, 'against'> | undefined): Placed {
+  const [blocks, lines, items] = [new Map<string, Mark[]>(), new Map<string, Mark[]>(), new Map<string, Mark[]>()];
+  const shown = new Set(open === undefined ? [] : linesOf(p, open).map((l) => l.id));
+  const put = (to: Map<string, Mark[]>, id: string, mark: Mark) => {
+    const held = to.get(id);
+    if (!held) to.set(id, [mark]); else if (!held.some((x) => x.id === mark.id)) held.push(mark);
   };
   for (const f of findings) {
+    if (f.level === 'Info') continue;
+    const mark: Mark = { id: f.id, rule: f.rule, level: f.level, text: f.text, ...(WORD[f.rule] ? { word: WORD[f.rule] } : {}) };
     for (const t of f.targets) {
-      if (t.screen !== 'blocks') continue;
-      const item = t.target?.item;
-      if (f.rule === 'block-loop' && item !== undefined) for (const line of loopOf(p, blockOfPort(item) ?? item).lines) put(line, f);
-      else if (item?.includes('-P')) put(item, f);
+      const at = t.screen === 'blocks' ? t.target?.item ?? t.target?.block : undefined;
+      const block = at === undefined ? undefined : /^ICD-BLK-\d+/.exec(at)?.[0];
+      if (at === undefined || block === undefined) continue;
+      put(items, at, mark);
+      const round = f.rule === LOOP ? linesOfLoop(p, block).filter((id) => shown.has(id)) : [];
+      if (round.length) {
+        const first = round.includes(at) ? at : round[0];
+        for (const id of round) { put(lines, id, id === first ? mark : { ...mark, text: 'This line is part of the same loop.' }); put(items, id, mark); }
+        continue;
+      }
+      const cause = f.rule === ORDER ? drawing?.against.get(at) : undefined;
+      if (cause !== undefined) put(blocks, cause, mark); else if (shown.has(at)) put(lines, at, mark); else put(blocks, block, mark);
     }
   }
-  return out;
+  for (const map of [blocks, lines, items]) for (const marks of map.values()) marks.sort((a, b) => Number(b.level === 'Error') - Number(a.level === 'Error'));
+  return { blocks, lines, items };
 }
+
+const ORDER = 'block-order';
+const LOOP = 'block-loop';
+const WORD: Record<string, string> = { [LOOP]: 'loop', 'block-rate': 'rates' };
+
+/** The lines without a delay that lead round in the loop that this block is in. */
+function linesOfLoop(p: Project, blockId: string): string[] {
+  const parent = blockById(p, blockId)?.parent;
+  const blocks = parent === undefined ? undefined : loops(p, parent).find((group) => group.includes(blockId));
+  return !blocks ? [] : linesOf(p, parent!)
+    .filter((l) => !l.call && !portById(p, l.to)?.delayed && blocks.includes(blockOfPort(l.from)!) && blocks.includes(blockOfPort(l.to)!))
+    .map((l) => l.id);
+}
+
+/** What says that the set order of a block is against the data. */
+export const saysOrder = (marks: readonly Mark[] | undefined, against: boolean) => against && !!marks?.some((m) => m.rule === ORDER);
+
+/** Whether a finding begins with what the screen says of the line anyway, as of two types that differ. */
+export const repeats = (mark: Mark, said: string | undefined) => said !== undefined && mark.text.startsWith(said);
+
+/** The sentence of a finding, without what is said before it. */
+export const wordsOf = (mark: Mark, said?: string) => (repeats(mark, said) ? mark.text.slice(said!.length).trim() : mark.text);
+
+/** For a screen reader: what the shape is, and each finding about it. */
+export const withFindings = (label: string, marks: readonly Mark[] | undefined, said?: string) => marks?.length
+  ? `${[label, ...marks.map((m) => `${m.level}: ${wordsOf(m, said)}`)].map((x) => x.replace(/\.$/, '')).join('. ')}.` : label;

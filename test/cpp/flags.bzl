@@ -8,3 +8,6 @@ FLAGS = ["-Wall", "-Wextra", "-Werror", "-pedantic"]
 NO_CONTRACT_FILE = "no-fp-contract"
 
 NO_CONTRACT_FLAG = "-ffp-contract=off"
+
+# Each program that runs is built a second time with this flag.
+OPTIMIZED = "-O2"

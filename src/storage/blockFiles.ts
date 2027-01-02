@@ -15,42 +15,42 @@ import type { Obj, RecordsPlace } from './layout';
  *
  * Git merges line by line, and takes one line from each of two people. Where several fields say one thing together, that
  * would be something that nobody entered. So those are written on one line, and Git stops where both changed one of them.
+ *
+ * Of an entry in a list, such as a port, all fields stand on the one line below its ID. With a line for each, Git takes an
+ * entry that somebody put in the place of another one for the same entry with a new ID, and gives it what somebody else
+ * changed in the one that is gone. Next to the line of the ID it stops. What two people change in two entries still merges.
+ * The description says why and not what, so it stands apart from the other fields: on the line of the ID. On a line of its own,
+ * wherever that is, Git gives it to another entry, or brings back an entry that somebody removed, without a word.
  */
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** How an object is laid out: its fields in their order, those that share a line, those with a value on one line, and how the objects in the others are. */
-interface Shape { order: readonly string[]; together?: readonly (readonly string[])[]; whole?: readonly string[]; inside?: Record<string, Shape> }
+/** How an object is laid out: its fields in their order, those that share a line, those with a value on one line, and how the objects in the others are. Of an `entry` of a list, all but the ID, the description of an `explained` one beside it, and what is `inside` is on one line. */
+interface Shape { order: readonly string[]; entry?: true; explained?: true; together?: readonly (readonly string[])[]; whole?: readonly string[]; inside?: Record<string, Shape> }
 const split = (words: string) => words.split(' ');
+const entry = (fields: string | string[], inside?: Record<string, Shape>): Shape => ({ order: typeof fields === 'string' ? split(fields) : fields, entry: true, ...(inside ? { inside } : {}) });
+/** One that says why it is as it is. */
+const explained = (...of: Parameters<typeof entry>): Shape => { const made = entry(...of); return { ...made, order: ['id', 'description', ...made.order.slice(1)], explained: true }; };
 
-const REQUIREMENT: Shape = { order: ['id', 'title', 'url'] };
-const ACTION: Shape = { order: split('id port value unit'), together: [['port', 'value', 'unit']] };
+const REQUIREMENT = entry('id title url');
+const ACTION = entry('id port value unit');
 const BINDING = split('id lru signal message discrete');
-const PORT: Shape = {
-  order: split('id name place direction type initial from delayed rateChange calls call optional passesOn icd'), together: [['type', 'initial'], ['from', 'delayed', 'rateChange']],
-  inside: { call: { order: ['parameters', 'returns'], whole: ['returns'], inside: { parameters: { order: split('id name place direction type'), whole: ['type'] } } }, icd: { order: BINDING, together: [BINDING] } },
-};
-const ELEMENT = ['kind', 'inputs', 'op', 'value', 'tolerance', 'type', 'start', 'wins', 'edge', 'time'];
 const BLOCK: Shape = {
   order: split('id name kind description parent lrus rateHz startStep order source ports chart logic lowLevel highLevel'), together: [['rateHz', 'startStep']],
   // Who runs it is one value as well.
   whole: ['lrus'],
   inside: {
-    source: { order: ['form', 'path', 'symbol', 'target'] }, ports: PORT, lowLevel: REQUIREMENT, highLevel: REQUIREMENT,
-    chart: {
-      order: split('start states transitions'),
-      inside: {
-        states: { order: split('id name outer start entry during exit'), inside: { entry: ACTION, during: ACTION, exit: ACTION } },
-        transitions: { order: split('id from to condition units order'), together: [split('from to condition units')] },
-      },
-    },
-    logic: { order: ['elements'], inside: { elements: { order: ['id', 'name', ...ELEMENT, 'from'], together: [ELEMENT], inside: { from: { order: [] } } } } },
+    source: { order: ['form', 'path', 'symbol', 'target'] }, lowLevel: REQUIREMENT, highLevel: REQUIREMENT,
+    // A binding has the ID of its port in its own, so with that on the same line no other can take its place.
+    ports: explained('id name place direction type initial from delayed rateChange calls call optional passesOn icd', { icd: { order: BINDING, together: [BINDING] } }),
+    chart: { order: split('start states transitions'), inside: { states: explained('id name outer start entry during exit', { entry: ACTION, during: ACTION, exit: ACTION }), transitions: explained('id from to condition units order') } },
+    logic: { order: ['elements'], inside: { elements: explained(['id', 'name', 'kind', 'inputs', 'op', 'value', 'tolerance', 'type', 'start', 'wins', 'edge', 'time', 'from']) } },
   },
 };
 const EXISTING = ['header', 'cppName', 'target', 'initial'];
 const TYPE: Shape = {
   order: [...split('id name kind description base'), ...EXISTING, 'members', 'values'], together: [EXISTING],
-  inside: { members: { order: split('id name place type initial'), together: [['type', 'initial']] }, values: { order: split('id name place number description'), together: [['name', 'number']] } },
+  inside: { members: entry('id name place type initial'), values: entry('id name place number description') },
 };
 /** Fields of any name, each on its line. */
 const ANY: Shape = { order: [] };
@@ -68,10 +68,12 @@ function laidOut(v: unknown, shape: Shape | undefined, indent: string): string {
   const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort((a, b) => at(a) - at(b) || (a < b ? -1 : 1));
   if (!keys.length) return '{}';
   const done = new Set<string>();
+  const withId = (k: string) => k === 'id' || (!!shape.explained && k === 'description');
+  const onOne = (k: string) => (!shape.entry || shape.inside?.[k] ? undefined : keys.filter((x) => withId(x) === withId(k) && !shape.inside?.[x]));
   const lines: string[] = [];
   for (const k of keys) {
     if (done.has(k)) continue;
-    const group = shape.together?.find((g) => g.includes(k));
+    const group = onOne(k) ?? shape.together?.find((g) => g.includes(k));
     const own = group ? keys.filter((x) => group.includes(x)) : [k];
     for (const x of own) done.add(x);
     // What is not known here is laid out as everywhere else.
@@ -166,7 +168,7 @@ const isKey = (k: string) => /^[^/]+\/[^/]+$/.test(k);
 export function readPlaces(text: string): PlacesRead {
   const places: Record<string, unknown> = {};
   let partly = false;
-  const take = (k: string, v: unknown) => { if (k === END && v === null) return; if (isKey(k) && isPlace(v)) places[k] = { x: v.x, y: v.y }; else partly = true; };
+  const take = (k: string, v: unknown) => { if (k === END && v === null) return; if (isKey(k) && isPlace(v)) places[k] = v; else partly = true; };
   const plain = text.replace(/^\uFEFF/, '');
   let key: string | undefined;
   for (const line of plain.split('\n').map((x) => x.trim())) {
@@ -210,10 +212,10 @@ export const BLOCK_PLACES: RecordsPlace = {
 
   read(held) {
     const { places, partly } = (held[0]?.value ?? { places: {} }) as PlacesRead;
-    const by = new Map<string, Record<string, unknown>>();
-    for (const k of Object.keys(places).sort()) { const [id, box] = k.split('/'); by.set(id, { ...by.get(id), [box]: places[k] }); }
+    const by = new Map<string, [string, unknown][]>();
+    for (const k of Object.keys(places).sort()) { const [id, box] = k.split('/'); const held = by.get(id); if (held) held.push([box, places[k]]); else by.set(id, [[box, places[k]]]); }
     return {
-      design: by.size ? { blockPlaces: [...by].map(([id, at]) => ({ id, at })) } : {}, marks: {},
+      design: by.size ? { blockPlaces: [...by].map(([id, at]) => ({ id, at: Object.fromEntries(at) })) } : {}, marks: {},
       warnings: partly ? [`${PLACES_FILE} could not be read in full. It says only where the blocks are drawn. Those without a place are arranged anew, and the next save writes the file properly.`] : [],
       where: (_key, path) => `${PLACES_FILE}${path && ` at ${path}`}`,
     };

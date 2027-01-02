@@ -4,7 +4,12 @@
 
 - **The chart of a chart block is drawn and changed on the screen Blocks**: states in states, default transitions, transitions with a condition and an order, and entry, during and exit actions. Conditions are checked while you type, and **Try it** runs the chart step by step. Inner transitions look different from those that leave a state (#447).
 - **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. Blocks, ports and lines are added, changed, joined, moved and removed there, by mouse or keyboard, each as one step of Undo (#439, #440, #441).
+- **Requirements of blocks can be seen and changed.** In a project with blocks, **Requirements** has a second table of them, with what is missing against your requirement files, and says which files are read and how. A block shows its requirements, and you can add, take away and hand over them there (#443).
+- **Checks warns of two blocks that own IDs which differ only in upper and lower case,** such as `LLR-1` and `llr-1` (#443).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
+- Requirement files (CSV and StrictDoc) that the setting of a project names are read from inside the project folder. `icd-workbench validate` holds the requirements of blocks against them, and says `not assessed`, never passed, where they were not read (#444).
+- **Checks looks at the requirements of blocks:** a low-level requirement that two blocks own is an error, and a block without the requirements that it needs is a warning (#443).
+- **Checks looks into charts and logic blocks.** It says what is wrong with a condition, a state, an element or a line, and leads to it (#445, #448).
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
 - **Checks looks into charts and logic blocks.** It says what is wrong with a condition, a state, an element or a line, and leads to it (#445, #448).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).

@@ -1,15 +1,16 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ScreenProps } from '../App';
 import { Paged } from '../components/Paged';
 import { NamedViews } from '../components/NamedViews';
 import { RichText } from '../components/RichText';
 import { useArrival } from '../components/useArrival';
 import { calledNow, RequirementIds } from '../components/requirements/RequirementIds';
-import { Page, PageHead, Panel, Stat } from '../components/ui';
+import { BlockRequirementsPage } from '../components/blocks/requirements/BlockRequirementsPage';
+import { ChipGroup, Page, PageHead, Panel, Stat } from '../components/ui';
 import { pagesOf, pageWith } from '../lib/pages';
 import { placeOf } from '../../core/bindings/paths';
 import { formulasOf, patternOf, perOf, repeatedIds, requirementsCsv, templateOf, type RequirementFormula, type SignalRequirement } from '../../core/requirements';
-import { cameBack, Go, keepView, viewOf } from '../lib/router';
+import { cameBack, Go, keepView, select, viewOf } from '../lib/router';
 import { requirementsOf } from '../../core/shared';
 import { saveFile } from '../lib/saveFile';
 import { useProject } from '../model/store';
@@ -77,8 +78,36 @@ const STANDARD = { signal: 'all', level: 'all' as Level, status: 'all' as Status
 const wordsIn = (r: SignalRequirement, signal: string) =>
   `${r.id} ${r.level} ${signal} ${r.signalId} ${r.text} ${r.allocatedTo} ${r.traces.join(', ')} ${r.verification}${r.tbd ? ' Incomplete: contains [TBD]' : ''}`.toLowerCase();
 
+type Of = 'signals' | 'blocks';
+/** Set when the person chose the other table, so that the keyboard stays on the choice, which is drawn anew. */
+let switched = false;
+
+function Tabs({ of }: { of: Of }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (switched) box.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    switched = false;
+  }, []);
+  return (
+    <div ref={box}>
+      <ChipGroup<Of>
+        label="Requirements of" value={of} options={[{ value: 'signals', label: 'Of signals (generated)' }, { value: 'blocks', label: 'Of software blocks' }]}
+        onChange={(x) => { if (x === of) return; switched = true; select(x === 'blocks' ? { tab: x } : undefined); }}
+      />
+    </div>
+  );
+}
+
+/** The requirements of signals, and in a project with blocks also those of blocks. A project without sees the first only. */
+export function Requirements(props: ScreenProps) {
+  const { project } = useProject();
+  if (!project.blocks?.length && !project.blockSettings?.requirementFiles?.length) return <SignalRequirements {...props} />;
+  if (props.target?.tab === 'blocks') return <BlockRequirementsPage target={props.target} tabs={<Tabs of="blocks" />} />;
+  return <SignalRequirements {...props} tabs={<Tabs of="signals" />} />;
+}
+
 /** Every generated requirement, filtered by signal, level, completeness and text. */
-export function Requirements({ param, target }: ScreenProps) {
+function SignalRequirements({ param, target, tabs }: ScreenProps & { tabs?: ReactNode }) {
   const asked = target?.requirement;
   const { project } = useProject();
   const fixed = project.requirementIds !== undefined;
@@ -160,6 +189,7 @@ export function Requirements({ param, target }: ScreenProps) {
           Export {shown.length === all.length ? 'all' : shown.length} as CSV
         </button></UntilChecked>
       </PageHead>
+      {tabs}
 
       {repeated.length > 0 && (
         <p className="callout error" role="alert">

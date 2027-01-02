@@ -1,7 +1,7 @@
 """The targets of one case in cases/. No file is listed by name, but for main.cpp and expected.txt."""
 
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
-load("//:flags.bzl", "FLAGS", "NO_CONTRACT_FILE", "NO_CONTRACT_FLAG", "STANDARDS")
+load("//:flags.bzl", "FLAGS", "NO_CONTRACT_FILE", "NO_CONTRACT_FLAG", "OPTIMIZED", "STANDARDS")
 
 def _include_only_impl(ctx):
     ctx.actions.write(ctx.outputs.out, "#include \"%s\"\n" % ctx.attr.header)
@@ -13,7 +13,7 @@ _include_only = rule(
 )
 
 def cpp_case():
-    """For each standard: the block, the program that runs it (main.cpp), the test of what it prints, and each header by itself."""
+    """For each standard, without optimization and with it: the block, the program that runs it (main.cpp) and the test of what it prints. And each header by itself."""
 
     headers = native.glob(["**/*.h", "**/*.hpp"], allow_empty = True)
     alone = []
@@ -28,32 +28,37 @@ def cpp_case():
     for standard in STANDARDS:
         suffix = standard.replace("c++", "_cpp")
 
-        # Not "includes": Bazel then hides the warnings of these headers.
-        copts = ["-std=" + standard] + flags + ["-I" + native.package_name()]
-        cc_library(
-            name = "block" + suffix,
-            srcs = native.glob(["**/*.cpp"], exclude = ["main.cpp"], allow_empty = True),
-            hdrs = headers,
-            copts = copts,
-        )
-        if alone:
+        for end, level in [("", []), ("_opt", [OPTIMIZED])]:
+            name = suffix + end
+
+            # Not "includes": Bazel then hides the warnings of these headers.
+            copts = ["-std=" + standard] + flags + level + ["-I" + native.package_name()]
             cc_library(
-                name = "headers" + suffix,
-                srcs = alone,
+                name = "block" + name,
+                srcs = native.glob(["**/*.cpp"], exclude = ["main.cpp"], allow_empty = True),
+                hdrs = headers,
                 copts = copts,
-                deps = [":block" + suffix],
             )
-        cc_binary(
-            name = "program" + suffix,
-            srcs = ["main.cpp"],
-            copts = copts,
-            deps = [":block" + suffix],
-        )
-        cc_test(
-            name = "test" + suffix,
-            size = "small",
-            srcs = ["//tools:compare.cpp"],
-            args = ["$(rootpath :program%s)" % suffix, "$(rootpath expected.txt)"],
-            copts = ["-std=" + standard] + FLAGS,
-            data = [":program" + suffix, "expected.txt"],
-        )
+
+            # A header by itself only has to compile, so once is enough.
+            if alone and not level:
+                cc_library(
+                    name = "headers" + name,
+                    srcs = alone,
+                    copts = copts,
+                    deps = [":block" + name],
+                )
+            cc_binary(
+                name = "program" + name,
+                srcs = ["main.cpp"],
+                copts = copts,
+                deps = [":block" + name],
+            )
+            cc_test(
+                name = "test" + name,
+                size = "small",
+                srcs = ["//tools:compare.cpp"],
+                args = ["$(rootpath :program%s)" % name, "$(rootpath expected.txt)"],
+                copts = ["-std=" + standard] + FLAGS,
+                data = [":program" + name, "expected.txt"],
+            )

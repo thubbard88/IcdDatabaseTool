@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { BlockKind } from '../../../core/model/types';
-import type { DrawnBox } from './drawing';
+import { AGAINST, type DrawnBox } from './drawing';
+import { saysOrder, withFindings, type Mark } from './findings';
 import { BlockPortMark } from './Port';
 import { KIND } from './words';
 
@@ -15,15 +16,19 @@ function Frame({ kind, width: w, height: h }: { kind: BlockKind; width: number; 
   );
 }
 
-/** One block. `finding` is the worst level of the findings about it. */
-export const Box = memo(function Box({ box, selected, tab, port, finding }: { box: DrawnBox; selected: boolean; tab: boolean; /** The selected port of this block. */ port?: string; finding?: string }) {
+/** One block. `marks` are the findings about it. */
+export const Box = memo(function Box({ box, selected, tab, port, marks }: { box: DrawnBox; selected: boolean; tab: boolean; /** The selected port of this block. */ port?: string; marks?: readonly Mark[] }) {
   const { width, height, ports } = box;
   // The words stand between the port names.
   const side = (out: boolean) => Math.max(0, ...ports.filter((x) => x.out === out).map((x) => x.short.length));
   const middle = width / 2 + (side(false) - side(true)) * 3;
-  // One line under the rate: a finding before the warning of the order.
-  const warn = finding ? `! ${finding}` : box.against ? '! order against data' : undefined;
-  const label = finding ? `${box.label}. ${finding}: a finding of the checks` : box.label;
+  // One line under the rate. That the order is against the data has words of its own. Only another error comes before them.
+  const order = saysOrder(marks, box.against);
+  const other = marks?.find((m) => !order || !saysOrder([m], true));
+  const first = box.against && other?.level !== 'Error' ? undefined : other;
+  const warn = first ? `! ${first.level}` : box.against ? '! order against data' : undefined;
+  const level = (first ?? marks?.[0])?.level.toLowerCase() ?? '';
+  const label = withFindings(box.against && !order ? `${box.label}. Warning: ${AGAINST}` : box.label, marks);
   return (
     <g transform={`translate(${box.x} ${box.y})`} className={`bk-item bk-box ${box.block.kind}${selected ? ' selected' : ''}`} data-item={box.id} data-move={box.id} data-key={`block ${box.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
       <title>{label}</title>
@@ -34,7 +39,7 @@ export const Box = memo(function Box({ box, selected, tab, port, finding }: { bo
         <text className="bk-name" y={-12}>{box.name}</text>
         <text className="bk-small" y={4}>{KIND[box.block.kind]}</text>
         <text className="bk-small" y={19}>{box.rate}</text>
-        {warn && <text className={`bk-finding ${finding?.toLowerCase() ?? ''}`} y={34}>{warn}</text>}
+        {warn && <text className={`bk-finding ${level}`} y={34}>{warn}</text>}
       </g>
       {/* Only seen from far: see Diagram. */}
       <text className="bk-far" x={width / 2} y={height / 2} textAnchor="middle" dominantBaseline="central" aria-hidden="true">{box.number ?? box.name.slice(0, 3)}</text>

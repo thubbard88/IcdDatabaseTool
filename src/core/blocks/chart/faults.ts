@@ -22,6 +22,9 @@ export interface ChartFault {
   stops: boolean;
 }
 
+/** The chart runs with these, and a person can want it so. */
+export const CHART_WARNINGS: readonly ChartFaultKind[] = ['unreachable', 'enters-again', 'never-taken', 'never-assigned'];
+
 /** As C++ allows it. Names with two underscores at the start belong to the compiler. */
 const NAME = /^(?!__)[A-Za-z_]\w*$/;
 

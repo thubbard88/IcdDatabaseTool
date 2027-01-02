@@ -1,6 +1,7 @@
 import { PORT_HEIGHT, PORT_WIDTH } from '../../../core/blocks/arrange/sizes';
 import type { Point } from '../../../core/blocks/arrange';
 import { cut, LINE_CHAR, LINE_NAME, type Drawing, type DrawnLine } from './drawing';
+import { repeats, type Marks } from './findings';
 
 /**
  * Where the words of each line stand: its name near the producer, and its small boxes in front of the port that it feeds.
@@ -70,7 +71,7 @@ function boxPlaces(pieces: Piece[], width: number, beside = false): Point[] {
   });
 }
 
-export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<string, { level: string; word?: string }>): Map<string, Placed> {
+export function placeLabels(d: Drawing, types: boolean, findings: Marks): Map<string, Placed> {
   const taken = new Taken();
   for (const b of d.boxes) taken.add({ x: b.x, y: b.y, w: b.width, h: b.height });
   for (const e of d.edges) {
@@ -97,7 +98,8 @@ export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<st
   // The boxes first: they are shown also where there is no room.
   for (const line of d.lines) {
     const { marks, wrong } = line.facts;
-    const found = findings.get(line.id);
+    // One that says what is marked anyway, as that the types differ, has no word of its own.
+    const found = findings.get(line.id)?.find((m) => !repeats(m, wrong?.text));
     if (!marks.length && !wrong && !found) continue;
     const all = [...marks.map((m) => m.word).filter(Boolean), ...(wrong ? [`! ${wrong.word}`] : []), ...(found ? [`! ${found.word ? `${found.level}, ${found.word}` : found.level}`] : [])];
     const pieces = piecesOf(line);
@@ -135,4 +137,17 @@ export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<st
     if (at) { written.add(line.from); place(words); }
   }
   return out;
+}
+
+const GAP_TO_EDGE = 4;
+/** The edges of the drawing, wide enough for the small boxes and names beside the blocks too. */
+export function boundsWith(bounds: Drawing['bounds'], placed: ReadonlyMap<string, Placed>): Drawing['bounds'] {
+  let [left, top, right, bottom] = [bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h];
+  for (const { boxes, name } of placed.values()) {
+    for (const b of name?.shown ? [...boxes, name] : boxes) {
+      [left, top] = [Math.min(left, b.x - GAP_TO_EDGE), Math.min(top, b.y - GAP_TO_EDGE)];
+      [right, bottom] = [Math.max(right, b.x + b.width + GAP_TO_EDGE), Math.max(bottom, b.y + HEIGHT + GAP_TO_EDGE)];
+    }
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top };
 }

@@ -159,6 +159,10 @@ A project that was checked, and where nothing changed since, is not worked throu
 
 **When it does not run, nobody can release.** The panel then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
 
+## Requirements of blocks
+
+The checker judges the design, so it also finds a low-level requirement that two blocks own. It warns of a block without the requirements that it needs, and of two blocks that own IDs which differ only in upper and lower case, such as `LLR-1` and `llr-1`. It does not read requirement files. Files outside the project are not the same on every computer. So whether each requirement of your files has a block is **not assessed** by the checker, and a report that passes says nothing about it.
+
 ## A new version
 
 Build it, put it beside the old one, change the release policy, and then the SHA-256 in the timer. As the change ends all approvals, do it right after a release. If the projects of one database ask for two versions, run a timer for each. Each says of the projects of the other that they ask for another checker, and ends with 30.

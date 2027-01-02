@@ -26,6 +26,8 @@ export interface Result {
   counts: Record<string, number>;
   /** Things to know about how the project was read. */
   notes?: string[];
+  /** Classes of which nobody can tell whether there are any, as what they need was not read. One that --fail-on names is never ok. */
+  unjudged?: string[];
   /** Files that were asked for could not be written. */
   fault?: boolean;
   /** Fails whatever --fail-on names: a package that lacks what its release policy asks for. */
@@ -38,7 +40,7 @@ export function exitCode(r: Result, failOn: string[], classes: Classes): ExitCod
   if (r.incomplete) return EXIT.failing;
   const hit = failOn.filter((c) => r.counts[c]);
   if (hit.some((c) => (classes[c] ?? 'failing') === 'failing')) return EXIT.failing;
-  return hit.length ? EXIT.unassessed : EXIT.ok;
+  return hit.length || failOn.some((c) => r.unjudged?.includes(c)) ? EXIT.unassessed : EXIT.ok;
 }
 
 /** By code unit, so that the order is the same whatever the language of the computer. */

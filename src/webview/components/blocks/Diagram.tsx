@@ -3,8 +3,9 @@ import { blockOfPort } from '../../../core/blocks/find';
 import { Canvas, type Editor } from '../canvas/Canvas';
 import { Box } from './Box';
 import type { Drawing } from './drawing';
+import type { Marks } from './findings';
 import { Key } from './Key';
-import { placeLabels } from './labels';
+import { boundsWith, placeLabels } from './labels';
 import { ArrowHeads, Line, LineBox, LineName, LineSignal } from './Line';
 import { EdgePort } from './Port';
 import './diagram.css';
@@ -23,10 +24,9 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   /** What can be changed here. Empty where nothing can. */
   editor: Editor;
   label: string;
-  /** The worst level of the findings about a block, by its ID. */
-  findings: ReadonlyMap<string, string>;
-  /** And about a line, by its ID. */
-  lineFindings: ReadonlyMap<string, { level: string; id: string; word?: string }>;
+  /** The findings about a block, by its ID, and about a line. */
+  findings: Marks;
+  lineFindings: Marks;
   /** Whether lines say their data types, and boxes their order numbers: choices of the person. */
   types: boolean;
   numbers: boolean;
@@ -37,8 +37,9 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   onSelect: (id: string | undefined, more: boolean) => void;
   onOpen: (id: string) => void;
 }) {
-  const { bounds, boxes, edges, lines } = drawing;
+  const { boxes, edges, lines } = drawing;
   const placed = useMemo(() => placeLabels(drawing, types, lineFindings), [drawing, types, lineFindings]);
+  const bounds = useMemo(() => boundsWith(drawing.bounds, placed), [drawing, placed]);
   // The lines of one port have one name, so it is missing only where none of them says it.
   const unnamed = useMemo(() => {
     const named = new Set(lines.filter((l) => placed.get(l.id)!.name?.shown).map((l) => l.from));
@@ -88,14 +89,14 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
           if (finding !== undefined) { e.stopPropagation(); onFinding(finding); }
         }}>
           <ArrowHeads id={arrow} />
-          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} finding={lineFindings.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
+          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} marks={lineFindings.get(l.id)} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
           {lines.map((l) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={l.id} id={l.id} name={name} selected={l.id === item} />; })}
           {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
           {boxes.map((b, i) => (
-            <Box key={boxKeys[i]} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} finding={findings.get(b.id)} />
+            <Box key={boxKeys[i]} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} marks={findings.get(b.id)} />
           ))}
           {edges.map((e) => <EdgePort key={e.id} port={e} label={e.label} selected={e.id === item} tab={tab === `port ${e.id}`} />)}
-          {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${l.id} ${box.text}`} id={l.id} box={box} finding={lineFindings.get(l.id)?.id} />))}
+          {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${l.id} ${box.text}`} id={l.id} box={box} finding={lineFindings.get(l.id)?.[0].id} />))}
           {lines.map((l) => { const { name } = placed.get(l.id)!; return name && (l.id === item || focused === `line ${l.id}`) && <LineName key={l.id} id={l.id} name={name} />; })}
         </g>
       )}

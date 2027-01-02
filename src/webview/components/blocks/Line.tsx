@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { LineKind } from '../../../core/blocks/types';
 import type { DrawnLine } from './drawing';
+import { withFindings, type Mark } from './findings';
 import type { Placed } from './labels';
 
 type Points = DrawnLine['points'];
@@ -44,9 +45,9 @@ export function ArrowHeads({ id }: { id: string }) {
   );
 }
 
-/** One line. `finding` is the worst level of the findings about it. */
-export const Line = memo(function Line({ line, selected, tab, arrow, finding }: { line: DrawnLine; selected: boolean; tab: boolean; arrow: string; finding?: string }) {
-  const label = finding ? `${line.label}. ${finding}: a finding of the checks` : line.label;
+/** One line. `marks` are the findings about it. */
+export const Line = memo(function Line({ line, selected, tab, arrow, marks }: { line: DrawnLine; selected: boolean; tab: boolean; arrow: string; marks?: readonly Mark[] }) {
+  const label = withFindings(line.label, marks, line.facts.wrong?.text);
   const d = path(line.points);
   // The middle of the longest piece, for the sign of a line without a free way.
   const pieces = line.points.slice(1).map((b, i) => [line.points[i], b] as const);
