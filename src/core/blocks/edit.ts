@@ -427,13 +427,14 @@ const usedInside = (b: SoftwareBlock, portId: string): boolean => b.ports.some((
   || !!b.logic?.elements.some((e) => Object.values(e.from ?? {}).includes(portId))
   || !!b.chart && chartWithout(b.chart, portId, () => {}) !== b.chart;
 
-type PortChange = { type?: DataType; call?: CallSignature; optional?: true | false; passesOn?: string; initial?: string };
+type PortChange = { description?: string; type?: DataType; call?: CallSignature; optional?: true | false; passesOn?: string; initial?: string };
 
 export function setPort(p: Project, portId: string, change: PortChange, from: Numbers = NUMBERS): Result {
   const port = portById(p, portId);
   if (!port) return refuse(NO_PORT);
   const block = blockById(p, blockOfPort(portId)!)!;
   const is: Partial<BlockPort> = {};
+  if ('description' in change) is.description = change.description || undefined;
   const call = 'call' in change ? !!change.call : !!port.call;
   if (call !== !!port.call) {
     if (hasLine(p, port)) return refuse(`Remove the lines of port ${port.name} before it becomes another kind of port.`);

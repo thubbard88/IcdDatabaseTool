@@ -88,6 +88,7 @@ function PortForm({ block, port, act, joinLabel, onJoin, onRemove }: { block: So
   return (
     <>
       <Field label="Port name" value={port.name} onDo={(name) => act(said('Changed the name'), (p) => renamePort(p, port.id, name.trim()))} />
+      <Field label="Description of the port" value={port.description ?? ''} onDo={(description) => act(said('Changed the description'), (p) => setPort(p, port.id, { description }))} />
       <Field label="Place among the ports" value={String(at + 1)} onDo={(text) => act(said('Changed the place'), (p) => movePort(p, port.id, Number(text)))} />
       {!port.call && <TypeFields project={project} type={type} onDo={typed} />}
       {port.call && <CallForm block={block} port={port} act={act} />}

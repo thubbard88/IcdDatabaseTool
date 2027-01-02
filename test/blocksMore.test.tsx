@@ -145,6 +145,16 @@ describe('a call port and a root', () => {
     expect(call().parameters.map((a) => a.name)).toEqual(['ticks']);
   });
 
+  it('says why a port is as it is, beside its name', () => {
+    open(`#/blocks?block=${BLOCK.exec}&item=${PORT.clock}`);
+    enter('Description of the port', 'The clock of the board.');
+    expect(portById(store.project, PORT.clock)!.description).toBe('The clock of the board.');
+    expect(main().getByRole('region', { name: /^Properties/ }).textContent).toContain('The clock of the board.');
+    expect(store.edits).toBe(1);
+    enter('Description of the port', '');
+    expect(portById(store.project, PORT.clock)!.description).toBeUndefined();
+  });
+
   it('is added as a port that calls a function', () => {
     open(`#/blocks?block=${BLOCK.exec}&item=${BLOCK.filter}`);
     write(field('Port name'), 'store');
