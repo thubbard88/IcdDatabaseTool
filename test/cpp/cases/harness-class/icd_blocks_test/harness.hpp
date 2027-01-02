@@ -328,6 +328,68 @@ inline void atExit() {
   std::_Exit(1);
 }
 
+/** What the program is asked for by its arguments and by its environment. */
+struct Options {
+  std::string to;
+  bool allTested = false;
+  /** False for an option that it does not know. */
+  bool read(int argc, char** argv) {
+    if (const char* env = std::getenv("XML_OUTPUT_FILE")) to = env;
+    const char* all = std::getenv("ICD_BLOCKS_ALL_TESTED");
+    allTested = all != nullptr && std::strcmp(all, "") != 0 && std::strcmp(all, "0") != 0;
+    for (int i = 1; i < argc; ++i) {
+      if (std::strcmp(argv[i], "--all-tested") == 0) {
+        allTested = true;
+      } else if (std::strcmp(argv[i], "--junit") == 0 && i + 1 < argc) {
+        to = argv[++i];
+      } else {
+        std::cerr << "The options are --junit <file> and --all-tested.\n";
+        return false;
+      }
+    }
+    return true;
+  }
+};
+
+/** What was not run counts as failed, where it was asked that all is tested. */
+inline void countAsFailed(Done& d) {
+  d.state = State::failed;
+  d.why += " It counts as failed, as it was asked that all is tested.";
+}
+
+inline void print(const Done& d) {
+  const char* word = d.state == State::passed ? "passed " : d.state == State::failed ? "FAILED " : "NOT RUN";
+  std::cout << word << "  " << (d.requirement.empty() ? "" : d.requirement + ": ") << d.name << '\n';
+  if (!d.why.empty()) std::cout << "         " << d.why << '\n';
+  // The next case can stop the program.
+  std::cout.flush();
+}
+
+/** A requirement of a block whose test cannot run yet. */
+struct Untested {
+  const char* id;
+  const char* title;
+};
+
+/**
+ * The whole test of a block whose hand code is not there yet. Nothing is run and nothing passes: each requirement is reported
+ * as not run. Where all has to be tested it fails, also for a block that owns no requirement.
+ */
+inline int notWritten(const char* block, const std::vector<Untested>& all, const char* why, int argc, char** argv) {
+  Options asked;
+  if (!asked.read(argc, argv)) return 2;
+  std::vector<Done> done;
+  for (const Untested& r : all) done.push_back(Done{r.id, r.title[0] ? r.title : r.id, State::notRun, why});
+  if (all.empty()) done.push_back(Done{"", "no case", State::notRun, why});
+  for (Done& d : done) {
+    if (asked.allTested) countAsFailed(d);
+    print(d);
+  }
+  std::cout << block << ": nothing was tested.\n";
+  if (!write(asked.to, report(block, done, ""))) return 2;
+  return asked.allTested ? 1 : 0;
+}
+
 /**
  * Runs all cases, prints what came out, and writes the JUnit file to --junit <file> or XML_OUTPUT_FILE. Exit code: 1 when a
  * case failed, 2 when the report cannot be written or the arguments are wrong. A case that was not run changes no exit code,
@@ -335,20 +397,10 @@ inline void atExit() {
  */
 template <class Case, class Run>
 int run(const char* block, const std::vector<Requirement<Case>>& all, Run runCase, const char* notCompared, int argc, char** argv) {
-  std::string to;
-  if (const char* env = std::getenv("XML_OUTPUT_FILE")) to = env;
-  const char* asked = std::getenv("ICD_BLOCKS_ALL_TESTED");
-  bool allTested = asked != nullptr && std::strcmp(asked, "") != 0 && std::strcmp(asked, "0") != 0;
-  for (int i = 1; i < argc; ++i) {
-    if (std::strcmp(argv[i], "--all-tested") == 0) {
-      allTested = true;
-    } else if (std::strcmp(argv[i], "--junit") == 0 && i + 1 < argc) {
-      to = argv[++i];
-    } else {
-      std::cerr << "The options are --junit <file> and --all-tested.\n";
-      return 2;
-    }
-  }
+  Options asked;
+  if (!asked.read(argc, argv)) return 2;
+  const std::string& to = asked.to;
+  const bool allTested = asked.allTested;
   // A report of an earlier run must not stay when this one ends in the middle.
   if (!write(to, unfinished(block, "before the first case"))) return 2;
   // Bazel fails a test that leaves this file, also one that ended with std::_Exit(0).
@@ -359,15 +411,8 @@ int run(const char* block, const std::vector<Requirement<Case>>& all, Run runCas
 
   std::vector<Done> done;
   const auto add = [&done, allTested](Done d) {
-    if (allTested && d.state == State::notRun && !d.requirement.empty()) {
-      d.state = State::failed;
-      d.why += " It counts as failed, as it was asked that all is tested.";
-    }
-    const char* word = d.state == State::passed ? "passed " : d.state == State::failed ? "FAILED " : "NOT RUN";
-    std::cout << word << "  " << (d.requirement.empty() ? "" : d.requirement + ": ") << d.name << '\n';
-    if (!d.why.empty()) std::cout << "         " << d.why << '\n';
-    // The next case can stop the program.
-    std::cout.flush();
+    if (allTested && d.state == State::notRun && !d.requirement.empty()) countAsFailed(d);
+    print(d);
     done.push_back(d);
   };
   std::string untested;

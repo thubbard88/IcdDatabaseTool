@@ -1,6 +1,21 @@
 // The test of block exec/counter. Generated from working copy on baseline B1. Do not edit.
 #include "icd_blocks_test/exec/counter_test.hpp"
 #include "icd_blocks_cases/exec/counter/make.hpp"
+
+#if defined(ICD_BLOCKS_NOT_WRITTEN) || defined(ICD_BLOCKS_NO_HAND_CODE)
+/** Hand code that the test needs is not there yet. So nothing is run, and nothing counts as passed. */
+int main(int argc, char** argv) {
+  const std::vector<::icd_test::Untested> all{
+      {"LLR-7", "Add the step while enabled"},
+  };
+#if defined(ICD_BLOCKS_NO_HAND_CODE)
+  const char* why = "Not run: hand code that this test needs has no Bazel label. BUILD.bazel says of which block.";
+#else
+  const char* why = "Not run: not written yet. Write what icd_blocks_cases/exec/counter/make.hpp shows, and remove its line #define ICD_BLOCKS_NOT_WRITTEN.";
+#endif
+  return ::icd_test::notWritten("exec/counter", all, why, argc, argv);
+}
+#else
 #include "icd_blocks_cases/exec/counter/LLR-7.hpp"
 
 namespace icd_blocks_cases::exec::counter::icd_case {
@@ -60,3 +75,4 @@ int main(int argc, char** argv) {
   };
   return ::icd_test::run("exec/counter", all, runCase, "", argc, argv);
 }
+#endif

@@ -13,7 +13,7 @@ const CLOSE = /^<<<\s*$/;
 
 /** Blocks that hold no requirement and need no word. */
 const QUIET = new Set(['SECTION', 'TEXT']);
-/** Fields that StrictDoc itself has and that the list does not need. Any other field is reported. */
+/** Fields that StrictDoc itself has and that the list does not need. Any other field is reported, but for those that the file declares in its [GRAMMAR]. */
 const KNOWN = new Set(['UID', 'TITLE', 'STATUS', 'MID', 'TAGS', 'STATEMENT', 'RATIONALE', 'COMMENT']);
 /** What a relation may hold, by its type. */
 const PARTS: ReadonlyMap<string, readonly string[]> = new Map([
@@ -22,6 +22,8 @@ const PARTS: ReadonlyMap<string, readonly string[]> = new Map([
 ]);
 /** Blocks with a form of their own. A blank line ends them. */
 const HEAD = new Set(['DOCUMENT', 'GRAMMAR']);
+/** In a [GRAMMAR]: the kind of block that the lines after it are about, and one field of it. */
+const DECLARES = { block: /^- TAG: *(\S+)\s*$/, field: /^\s+- TITLE: *(\S+)\s*$/ };
 
 interface Block {
   /** Not there in a damaged block, which was reported where it starts. */
@@ -43,6 +45,9 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
   const say = (at: number, message: string) => { problems.add({ file, line: at + 1, text: message }); };
   let block: Block | undefined;
   const unread = new Set<string>();
+  /** The fields that the grammar of this file declares, by the kind of block. The kind that is being declared. */
+  const declared = new Map<string, Set<string>>();
+  let declares: Set<string> | undefined;
   /** Names of other blocks without a UID that were reported, such as notes: there can be many. */
   const noUid = new Set<string>();
   /** The type of the relation that the lines belong to, inside RELATIONS. */
@@ -71,6 +76,17 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
         id, title: b.fields.get('TITLE') ?? '', status: b.fields.get('STATUS') ?? '',
         parents: b.parents, children: b.children, levels: [], line: b.line + 1,
       });
+    }
+  };
+
+  const declare = (line: string) => {
+    const tag = DECLARES.block.exec(line)?.[1];
+    if (tag !== undefined) {
+      declares = declared.get(tag) ?? new Set();
+      declared.set(tag, declares);
+    } else {
+      const field = DECLARES.field.exec(line)?.[1];
+      if (field !== undefined) declares?.add(field);
     }
   };
 
@@ -130,7 +146,11 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
       continue;
     }
     if (block?.tag && HEAD.has(block.tag)) {
-      if (!damaged(line)) { i++; continue; }
+      if (!damaged(line)) {
+        if (block.tag === 'GRAMMAR') declare(line);
+        i++;
+        continue;
+      }
       end();
     }
 
@@ -159,8 +179,8 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
       }
       if (block.tag && counts.has(block.tag) && !KNOWN.has(name)) {
         if (name === 'RELATIONS' || name === 'REFS') say(i, `There is text behind ${name}: in this line. These relations are not read.`);
-        else if (!unread.has(name)) say(i, `The field "${name}" is not read. This is said once for each file.`);
-        unread.add(name);
+        // A field of their own that the authors declared is known to them. One that is not declared can be a wrong letter.
+        else if (!unread.has(name) && !declared.get(block.tag)?.has(name)) { say(i, `The field "${name}" is not read. This is said once for each file.`); unread.add(name); }
       }
       let value = rest.trim();
       if (value === '>>>') ({ value, next: i } = multiline(i));

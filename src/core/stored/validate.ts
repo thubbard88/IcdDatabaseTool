@@ -247,7 +247,7 @@ const COLLECTIONS: Record<string, Check> = {
   // Only what is damaged is refused. What makes no sense together, as after a Git merge, is a finding.
   blocks: list(softwareBlock), blockTypes: list(softwareType),
   blockPlaces: list(obj({ id: key, at: record(obj({ x: num, y: num })) })),
-  blockSettings: obj({}, { sourceRoot: str, generatedFolder: str, bazel: only(false), requirementFiles: list(str), requirementBlocks: list(str), requirementLevels: obj({ by: oneOf('id', 'file'), high: list(str), low: list(str) }), retiredStatuses: list(str) }),
+  blockSettings: obj({}, { sourceRoot: str, generatedFolder: str, bazel: only(false), bazelVisibility: list(str), tests: only(false), requirementFiles: list(str), requirementBlocks: list(str), requirementLevels: obj({ by: oneOf('id', 'file'), high: list(str), low: list(str) }), retiredStatuses: list(str) }),
   dispositions: list(disposition),
   targets: list(target),
   signalBindings: list(both(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), path: key }, {

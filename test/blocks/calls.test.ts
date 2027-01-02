@@ -4,7 +4,9 @@ import { callCircles, callsOf } from '../../src/core/blocks/calls';
 import { setPort } from '../../src/core/blocks/edit';
 import { glueOf } from '../../src/core/blocks/generate/glue';
 import { headerOf } from '../../src/core/blocks/generate/header';
+import { executionChanges } from '../../src/core/blocks/merged';
 import { runChecks } from '../../src/core/checks';
+import { sortFindings } from '../../src/core/dispositions';
 import { missingParts } from '../../src/core/targets';
 import { block, blockId, in_, of, opaque, out, portId, program, signature, struct, typeId } from './generate/programs';
 
@@ -111,11 +113,85 @@ describe('a provider that is called at two rates', () => {
   });
 });
 
+describe('a caller that runs before the block that it calls', () => {
+  const horn = (n: number, more: Partial<SoftwareBlock> = {}) => server(n, 'horn', undefined, more);
+  /** `user` has the lower ID, so it runs first where nothing else says so. */
+  const early = (one: Partial<SoftwareBlock> = {}, two: Partial<SoftwareBlock> = {}) => program([exec(), client(2, 'user', [calls('beep', portId(3, 1))], one), horn(3, two)]);
+  const TEXT = 'user calls horn.beep before horn has run in the same step, as user runs before horn in exec. What the call reads of horn can then be from before this step. '
+    + 'If that is not right, give horn a lower order than user. If it is meant, set the order of both as it is now, or accept this warning.';
+
+  it('is a warning at the call line, which says what to do, and the program is still written', () => {
+    const p = early();
+    expect(said(p)).toEqual([`Warning user.beep: ${TEXT}`]);
+    expect(found(p)[0].targets[0].target).toMatchObject({ block: blockId(1), item: portId(2, 1) });
+    expect(glueOf(p, blockId(1), 'a test')).toHaveProperty('code');
+  });
+
+  it('is none once the other runs first, or the person has set the order of both', () => {
+    expect(said(early({}, { order: 1 }))).toEqual([]);
+    expect(said(early({ order: 1 }, { order: 2 }))).toEqual([]);
+    // One of them alone, or two equal ones, say nothing of the two.
+    for (const p of [early({ order: 1 }), early({ order: 1 }, { order: 1 })]) expect(said(p)).toHaveLength(1);
+  });
+
+  it('can be accepted, until something else calls too early', () => {
+    const p = early();
+    const [f] = found(p);
+    const accepted: Project = { ...p, dispositions: [{ finding: f.id, item: f.item, text: f.text, evidence: f.evidence, reason: 'The last value is meant.', reviewer: 'A', date: '2027-01-02' }] };
+    expect(sortFindings(runChecks(accepted), accepted.dispositions).open.filter((x) => x.rule === 'block-call')).toEqual([]);
+  });
+
+  it('counts only where both run in one step, with rates and start steps on every level', () => {
+    const half = { rateHz: 50 };
+    expect(said(early(half, half))).toHaveLength(1);
+    expect(said(early(half, { ...half, startStep: 2 }))).toEqual([]);
+    expect(said(early(half))).toHaveLength(1);
+    // Every 2nd step from the 2nd on, and every 3rd: they meet in the 4th.
+    expect(said(program([exec([], { rateHz: 60 }), client(2, 'user', [calls('beep', portId(3, 1))], { rateHz: 30, startStep: 2 }), horn(3, { rateHz: 20 })]))).toHaveLength(1);
+    // Inside `mid`, steps 2 and 6 of `exec`. The horn runs in steps 1, 3, 5.
+    const deep = (rateHz: number, startStep: number) => program([exec(), block(2, 'mid', 'parent', [calls('beep', portId(4, 1))], { ...inside, rateHz: 50, startStep: 2 }), client(3, 'user', [calls('beep', portId(2, 1))], { parent: blockId(2), rateHz: 25 }), horn(4, { rateHz, startStep })]);
+    expect(said(deep(50, 1))).toEqual([]);
+    expect(said(deep(50, 2))).toHaveLength(1);
+    expect(said(deep(25, 2))).toHaveLength(1);
+    expect(said(deep(25, 4))).toEqual([]);
+  });
+
+  it('is found through parents on both sides, at the line between them, once for all that call through it', () => {
+    const p = program([
+      exec(), block(2, 'left', 'parent', [calls('beep', portId(5, 1))], inside),
+      client(3, 'a', [calls('beep', portId(2, 1))], { parent: blockId(2) }), client(4, 'b', [calls('beep', portId(2, 1))], { parent: blockId(2) }),
+      block(5, 'right', 'parent', [in_('beep', undefined, { call, calls: portId(6, 1) })], inside), horn(6, { parent: blockId(5) }),
+    ]);
+    expect(said(p)).toEqual([`Warning left.beep: a and b call horn.beep before horn has run in the same step, as left runs before right in exec. What the call reads of horn can then be from before this step. If that is not right, give right a lower order than left. If it is meant, set the order of both as it is now, or accept this warning.`]);
+    expect(found(p)[0].targets[0].target).toMatchObject({ item: portId(2, 1) });
+    const turned = { ...p, blocks: p.blocks!.map((b) => (b.name === 'right' ? { ...b, order: 1 } : b)) };
+    expect(said(turned)).toEqual([]);
+  });
+
+  it('says nothing where a rate is wrong, which is an error already, and where the provider keeps nothing', () => {
+    expect(said(early({ rateHz: 30 }))).toEqual([]);
+    expect(said(early({}, { source: { form: 'function' } }))).toEqual([expect.stringContaining('Only a class block can provide')]);
+  });
+
+  it('is told of in "How the program runs", when it changes and not when the call is new', () => {
+    const calm = early({}, { order: 1 });
+    const told = (a: Project, b: Project) => executionChanges(a, b).filter((x) => x.what === 'call').map((x) => x.text);
+    expect(told(calm, early())).toEqual(['user.beep now calls horn before that has run in the same step, so it can read what is from before this step.']);
+    expect(told(early(), calm)).toEqual(['user.beep does not call horn before that has run in the same step any more.']);
+    expect(told(early(), early())).toEqual([]);
+    const without = { ...early(), blocks: early().blocks!.map((b) => (b.name === 'user' ? { ...b, ports: [] } : b)) };
+    expect(told(without, early())).toEqual([]);
+  });
+});
+
 describe('a circle of calls', () => {
   const ring = (n: number) => program([exec(), ...Array.from({ length: n }, (_, i) => server(i + 2, `b${i}`, [provides('beep'), calls('next', portId(((i + 1) % n) + 2, 1))]))]);
 
+  /** Of blocks that call each other, one always runs before the other. That is said by itself. */
+  const circles = (p: Project) => said(p).filter((x) => x.includes('in a circle'));
+
   it('is one warning with the path', () => {
-    expect(said(ring(3))).toEqual(['Warning b0: The calls go round in a circle: b0 calls b1.beep, b1 calls b2.beep and b2 calls b0.beep. A call can then reach a block that is in the middle of its own work. Check that the code allows this.']);
+    expect(circles(ring(3))).toEqual(['Warning b0: The calls go round in a circle: b0 calls b1.beep, b1 calls b2.beep and b2 calls b0.beep. A call can then reach a block that is in the middle of its own work. Check that the code allows this.']);
   });
 
   it('is found through a parent, and is no error: the program is still written', () => {
@@ -123,7 +199,7 @@ describe('a circle of calls', () => {
     const mid = block(3, 'mid', 'parent', [in_('beep', undefined, { call, calls: portId(4, 1) }), calls('next', portId(2, 1))], inside);
     const b = server(4, 'b', [provides('beep'), calls('next', portId(3, 2))], { parent: blockId(3) });
     const p = program([exec(), a, mid, b]);
-    expect(said(p)).toEqual([expect.stringContaining('a calls b.beep and b calls a.beep')]);
+    expect(circles(p)).toEqual([expect.stringContaining('a calls b.beep and b calls a.beep')]);
     expect(glueOf(p, blockId(1), 'a test')).toHaveProperty('code');
   });
 

@@ -8,6 +8,7 @@ import { analyse } from '../../src/core/checks/analysis';
 import { blockRequirementRules } from '../../src/core/checks/blockRequirements';
 import type { Project } from '../../src/core/model/types';
 import { readRequirements } from '../../src/core/requirementsList/list';
+import { rulesOf } from '../../src/core/requirementsList/report';
 import { sampleProject } from '../../src/webview/model/sample';
 import { BLOCK, withBlocks } from './fixture';
 
@@ -158,6 +159,12 @@ describe('setRequirementSettings', () => {
     const set = done(setRequirementSettings(bare, { requirementFiles: ['a.csv', ' a.csv '] }));
     expect(set.blockSettings).toEqual({ requirementFiles: ['a.csv'] });
     expect('blockSettings' in done(setRequirementSettings(set, {}))).toBe(false);
+  });
+  it('sets the statuses that mean retired, each once without regard to case, and the reader goes by them', () => {
+    const set = done(setRequirementSettings({ ...p, blockSettings: { sourceRoot: 'src' } }, { retiredStatuses: [' Deleted ', 'deleted', '', 'Out of use'] }));
+    expect(set.blockSettings).toEqual({ sourceRoot: 'src', retiredStatuses: ['Deleted', 'Out of use'] });
+    const list = readRequirements([{ file: 'a.csv', text: 'id,status\nLLR-1,Active\nLLR-2,out of use\n' }], rulesOf(set.blockSettings!));
+    expect([list.requirements.map((r) => r.id), list.retired]).toEqual([['LLR-1'], 1]);
   });
 });
 

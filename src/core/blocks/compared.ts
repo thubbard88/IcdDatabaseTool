@@ -1,4 +1,4 @@
-import type { Difference, LeftOut } from './generate/files';
+import type { Difference, LeftOut, NotRun } from './generate/files';
 
 /**
  * What the host of the editor tells the page of the generated files and the sources (issue 436). None of it is stored. In the
@@ -22,6 +22,8 @@ export interface BlocksCompared {
   left: string[];
   /** Blocks that are not generated. */
   leftOut: LeftOut[];
+  /** Blocks whose test runs nothing yet. */
+  notRun: NotRun[];
   /** IDs of code blocks whose hand-written file was changed before their header on disk. A hint from file times. */
   older: string[];
 }

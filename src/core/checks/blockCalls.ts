@@ -1,5 +1,5 @@
-import { calledPorts, callCircles, callsOf, type Call } from '../blocks/calls';
-import { blocksOf, rootOf } from '../blocks/find';
+import { calledPorts, callCircles, callOrders, callsOf, type Call, type CallOrder } from '../blocks/calls';
+import { blockById, blocksOf, rootOf } from '../blocks/find';
 import { rateOf, ratesDiffer } from '../blocks/order';
 import type { BlockPort, Project, SoftwareBlock } from '../model/types';
 import { list } from '../routing';
@@ -66,6 +66,26 @@ function find(p: Project): Finding[] {
     if (rates.length < 2) continue;
     const words = rates.sort(([a], [b]) => b - a).map(([rate, names]) => `at ${rate} Hz by ${few([...names].sort())}`);
     say('Warning', `${provider.id}/rates`, provider.name, `Block ${provider.name} keeps its state between calls, and is called ${few(words)}. Check that it is right at each of these rates.`, all[0].to.id);
+  }
+
+  /** By the call line that joins two blocks of one parent: the calls that go through it before the other block has run. */
+  const early = new Map<string, CallOrder[]>();
+  for (const x of callOrders(p)) {
+    // Who has set the order of both has said that it is meant.
+    const isSet = Number.isFinite(x.from.order) && Number.isFinite(x.to.order) && x.from.order !== x.to.order;
+    // A function block keeps nothing between steps. That it cannot provide is said above.
+    if (x.when !== 'before' || isSet || x.call.provider.source?.form !== 'class') continue;
+    const held = early.get(x.line.id);
+    if (held) held.push(x); else early.set(x.line.id, [x]);
+  }
+  for (const all of early.values()) {
+    const { parent, from, to, line, call } = all[0];
+    const callers = few([...new Set(all.map((x) => x.call.caller.name))].sort());
+    const one = new Set(all.map((x) => x.call.caller.id)).size === 1;
+    const provider = call.provider.name;
+    say('Warning', `${line.id}/order`, dotted(from, line),
+      `${callers} ${one ? 'calls' : 'call'} ${dotted(call.provider, call.to)} before ${provider} has run in the same step, as ${from.name} runs before ${to.name} in ${blockById(p, parent)!.name}. `
+      + `What the call reads of ${provider} can then be from before this step. If that is not right, give ${to.name} a lower order than ${from.name}. If it is meant, set the order of both as it is now, or accept this warning.`, line.id);
   }
 
   for (const circle of callCircles(p)) {

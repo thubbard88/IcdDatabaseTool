@@ -195,8 +195,9 @@ describe('the setting of the requirement files', () => {
     type('Files to read', 'requirements\nmore/*.csv\n\n');
     type('High level', 'SYS-');
     type('More StrictDoc blocks', '[LOW_LEVEL]');
+    type('Statuses of a retired requirement', 'Deleted\nRejected');
     click('Apply', filesForm());
-    expect(store.project.blockSettings).toEqual({ ...before, requirementFiles: ['requirements', 'more/*.csv'], requirementLevels: { by: 'id', high: ['SYS-'], low: ['LLR-'] }, requirementBlocks: ['LOW_LEVEL'] });
+    expect(store.project.blockSettings).toEqual({ ...before, requirementFiles: ['requirements', 'more/*.csv'], requirementLevels: { by: 'id', high: ['SYS-'], low: ['LLR-'] }, requirementBlocks: ['LOW_LEVEL'], retiredStatuses: ['Deleted', 'Rejected'] });
     undo();
     expect(store.project.blockSettings).toEqual(before);
     expect((main().getByRole('textbox', { name: /^Files to read/ }) as HTMLTextAreaElement).value).toBe('requirements/low.sdoc');

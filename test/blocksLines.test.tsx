@@ -14,6 +14,7 @@ import { currentRoute } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { BlockPort, Project, SoftwareBlock } from '../src/core/model/types';
 import { BLOCK, PORT, TYPE, withBlocks } from './blocks/fixture';
+import { block, blockId, in_, out, portId, program, signature } from './blocks/generate/programs';
 import { withRatesMarked } from './blocks/ratesMarked';
 
 /* Issue 440: the forms of lines, their names, types and marks, and the numbers of the blocks. */
@@ -267,6 +268,21 @@ describe('what a line says', () => {
     expect([...placeLabels(drawingOf(round, BLOCK.exec), false, lines).values()].flatMap((x) => x.boxes.map((b) => b.text)).join(' ')).toMatch(/! Error, (loop|rates)/);
     const missing = placeFindings(p, runChecks(p).findings, BLOCK.exec, drawingOf(p, BLOCK.exec)).lines;
     expect(missing.get(PORT.value)?.[0].word).toBe('rates');
+  });
+});
+
+describe('a call that comes before its provider has run', () => {
+  it('has its warning at the call line, and not at a block', () => {
+    const call = signature([]);
+    const p = program([
+      block(1, 'exec', 'parent', [], { rateHz: 100 }), block(2, 'user', 'code', [out('beep', undefined, { call, calls: portId(3, 1) })], { parent: blockId(1) }),
+      block(3, 'horn', 'code', [in_('beep', undefined, { call })], { parent: blockId(1), source: { form: 'class' } }),
+    ]);
+    const drawing = drawingOf(p, blockId(1));
+    const { lines, blocks } = placeFindings(p, runChecks(p).findings.filter((f) => f.rule === 'block-call'), blockId(1), drawing);
+    expect(lines.get(portId(2, 1))).toMatchObject([{ level: 'Warning', text: expect.stringContaining('before horn has run in the same step') }]);
+    expect(blocks.size).toBe(0);
+    expect(placeLabels(drawing, false, lines).get(portId(2, 1))!.boxes.map((b) => b.text)).toEqual(['! Warning']);
   });
 });
 

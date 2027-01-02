@@ -28,7 +28,7 @@ async function open(hash: string, project: Project = withBlocks(), readOnly?: st
 const main = () => within(screen.getByRole('main'));
 const compared = (more: Partial<BlocksCompared> = {}): ToWebview => ({
   type: 'blocksCompared',
-  compared: { session: 3, folder: '../code/generated', place: '/repo/code/generated', differences: [], foreign: [], left: [], leftOut: [], older: [], ...more },
+  compared: { session: 3, folder: '../code/generated', place: '/repo/code/generated', differences: [], foreign: [], left: [], leftOut: [], notRun: [], older: [], ...more },
 });
 const stale: Partial<BlocksCompared> = { differences: [{ path: 'icd_blocks/exec/nav_filter.hpp', state: 'different', byHand: false }], older: [BLOCK.filter] };
 const button = (name: string) => main().queryByRole('button', { name });
@@ -72,7 +72,7 @@ describe('the signs of a block', () => {
 
   it('never say up to date where it could not be compared, and not of another opening', async () => {
     const { store } = await open(at);
-    say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], left: [], leftOut: [], older: [] } });
+    say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], left: [], leftOut: [], notRun: [], older: [] } });
     expect(box().textContent).toContain('not compared');
     say(compared({ folder: undefined, place: undefined, why: 'This project is kept in a database.' }));
     expect(box().textContent).toContain('not compared');
@@ -206,6 +206,16 @@ describe('the part Blocks of the Code screen', () => {
     expect(button('Write generated files')).toBeNull();
   });
 
+  it('names the blocks whose test runs nothing yet, and says when the settings leave all tests out', async () => {
+    const { store } = await open('#/code?show=blocks');
+    say(compared({ notRun: [{ block: BLOCK.filter, reason: 'exec/nav_filter: not written yet.' }] }));
+    expect(main().getByText('The test of one block runs nothing yet. So it is not tested.')).toBeTruthy();
+    expect(within(main().getByRole('list', { name: 'Blocks that are not tested' })).getByText('exec/nav_filter: not written yet.')).toBeTruthy();
+    expect(main().queryByText(/No block is tested/)).toBeNull();
+    act(() => void store().update((p) => ({ ...p, blockSettings: { ...p.blockSettings, tests: false } })));
+    expect(main().getByText(/No block is tested/)).toBeTruthy();
+  });
+
   it('is not there for a project without blocks', async () => {
     const { blocks: _b, blockTypes: _t, blockPlaces: _p, blockSettings: _s, ...plain } = withBlocks();
     await open('#/code', plain);
@@ -228,6 +238,28 @@ describe('the folders of the code', () => {
     fireEvent.click(within(main().getByRole('form', { name: 'Folders of the code' })).getByRole('button', { name: 'Apply' }));
     expect(store().project.blockSettings).toMatchObject({ sourceRoot: '../theirs', generatedFolder: '../gen' });
     expect(main().getByText('Files that were generated into ../code/generated stay there. Remove that folder yourself.')).toBeTruthy();
+  });
+
+  it('sets who may use the libraries, and whether tests are written, and refuses a value that is no label', async () => {
+    const { store } = await open('#/requirements?tab=blocks');
+    const form = () => within(main().getByRole('form', { name: 'Folders of the code' }));
+    const labels = () => field('Who may use the libraries, one label on each line');
+    const apply = () => fireEvent.click(form().getByRole('button', { name: 'Apply' }));
+    const before = store().project.blockSettings;
+    fireEvent.change(labels(), { target: { value: '//src/app' + '"]' } });
+    expect(labels().getAttribute('aria-invalid')).toBe('true');
+    expect(form().getByText(/is not a visibility of Bazel/)).toBeTruthy();
+    apply();
+    expect(store().project.blockSettings).toEqual(before);
+    fireEvent.change(labels(), { target: { value: '//src/app:__pkg__\n\n //src/b:__subpackages__ ' } });
+    fireEvent.click(field('Write the test programs of the blocks'));
+    expect(form().getByText(/Then no block is tested/)).toBeTruthy();
+    apply();
+    expect(store().project.blockSettings).toEqual({ ...before, bazelVisibility: ['//src/app:__pkg__', '//src/b:__subpackages__'], tests: false });
+    fireEvent.change(labels(), { target: { value: '' } });
+    fireEvent.click(field('Write the test programs of the blocks'));
+    apply();
+    expect(store().project.blockSettings).toEqual(before);
   });
 
   it('says at the field what the host found of a saved folder', async () => {

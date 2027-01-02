@@ -1,5 +1,7 @@
 import type { Project, SoftwareBlock } from '../../model/types';
 import { blockById, blockPath, blocksOf, childrenOf } from '../find';
+import { visibilityRefusal } from '../sources';
+import { NO_HAND_CODE } from './harness';
 import { commentLine } from './types';
 
 /**
@@ -16,6 +18,31 @@ const targetOf = (path: string): string => path.slice('icd_blocks/'.length).repl
 const fullLabel = (x: string): string => x.replace(/^([^:]*\/\/(?:[^:]*\/)?([^:/]+))$/, '$1:$2');
 const labels = (all: readonly string[]): string[] => [...new Map(sorted(all).map((x) => [fullLabel(x), x])).values()].sort();
 const sorted = (all: Iterable<string>): string[] => [...new Set(all)].sort();
+
+/**
+ * The function blocks without a label that the test of this block needs: itself, or those inside it. The calling code names
+ * their step, so without their library the test cannot be linked. A class comes through make.hpp, which the team writes.
+ */
+export function withoutLabel(p: Project, block: SoftwareBlock): SoftwareBlock[] {
+  const found: SoftwareBlock[] = [];
+  const seen = new Set<string>();
+  for (const left = [block]; left.length;) {
+    const b = left.pop()!;
+    if (seen.has(b.id)) continue;
+    seen.add(b.id);
+    if (b.kind === 'code' && b.source?.form !== 'class' && !b.source?.target) found.push(b);
+    if (b.kind === 'parent') left.push(...childrenOf(p, b.id));
+  }
+  return found.sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+/** Who may use the libraries. Wrong data, as after a merge in Git, never becomes text of this file. */
+function visibility(p: Project): string[] {
+  const set = p.blockSettings?.bazelVisibility;
+  if (!set?.length) return ['package(default_visibility = ["//visibility:public"])'];
+  if (visibilityRefusal(set) !== undefined) return ['# The visibility in the settings of the project is not a list of Bazel labels, so nobody else may use these.', 'package(default_visibility = ["//visibility:private"])'];
+  return [`package(default_visibility = ${list(set)})`];
+}
 
 export function buildFile(p: Project, files: readonly Text[], source: string, leftOut: readonly string[] = []): string {
   const blocks = new Map<string, SoftwareBlock>();
@@ -72,14 +99,17 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
     const comments: string[] = [];
     if (block?.kind === 'code') {
       if (block.source?.target) deps.push(block.source.target);
-      else comments.push(`# The hand code of ${commentLine(of)} has no label, so :${name} does not link until the block has one.`);
+      else if (block.source?.form === 'class') comments.push(`# The hand code of ${commentLine(of)} has no label. Until the block has one, :${name} can use only what its make.hpp holds itself.`);
     }
+    const missing = block ? withoutLabel(p, block) : [];
+    if (missing.length) comments.push(`# :${name} runs nothing, and says so, until the hand code of ${missing.map((b) => commentLine(blockPath(p, b.id).join('/'))).join(', ')} has a label.`);
     return [
       ...comments,
       'cc_test(',
       `    name = ${text(name)},`,
       `    srcs = ${list(sorted([f.path, header, 'icd_blocks_test/harness.hpp', ...included]))},`,
       '    includes = ["."],',
+      ...(missing.length ? [`    local_defines = [${text(NO_HAND_CODE)}],`] : []),
       `    deps = ${list(labels(deps))},`,
       ')',
     ].join('\n');
@@ -91,7 +121,7 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
     ...leftOut.map((why) => `# ${commentLine(why)}`),
     `load("@rules_cc//cc:defs.bzl", "cc_library"${tests.length ? ', "cc_test"' : ''})`,
     '',
-    'package(default_visibility = ["//visibility:public"])',
+    ...visibility(p),
     '',
     [...rules, ...tests].join('\n\n'),
     '',

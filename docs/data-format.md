@@ -508,6 +508,8 @@ Paths are from the project folder on, with `/`.
 | `sourceRoot` | text | no | Where the code written by hand is |
 | `generatedFolder` | text | no | Where generated code goes |
 | `bazel` | `false` | no | No `BUILD.bazel` is written |
+| `bazelVisibility` | list of text | no | The Bazel labels that may use the libraries of `BUILD.bazel`. Absent: everybody |
+| `tests` | `false` | no | No test programs of the blocks are written |
 | `requirementFiles` | list of text | no | Files with requirements |
 | `requirementBlocks` | list of text | no | StrictDoc blocks that count as requirements, beside `REQUIREMENT` |
 | `requirementLevels` | object | no | Which requirements are high-level and which low-level |

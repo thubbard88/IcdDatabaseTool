@@ -4,6 +4,7 @@ import type { BlockPort, ChartTransition, Design, Project, SoftwareBlock } from 
 import { list } from '../routing';
 import { kept, opened } from '../stored/records';
 import { isInner, stateTree } from './chart/tree';
+import { callOrders } from './calls';
 import { blockById, blocksOf, childrenOf, portById } from './find';
 import { faultsOf } from './faults';
 import { faultsInChart, faultsInLogic, isChartWarning, ofKind } from './inside';
@@ -312,7 +313,7 @@ export interface ExecutionChange {
   /** The block around it. For a root block, the block itself. */
   parent: string;
   /** 'rate' includes the start step. */
-  what: 'order' | 'rate' | 'delay' | 'rate change' | 'initial value' | 'transition order';
+  what: 'order' | 'rate' | 'delay' | 'rate change' | 'initial value' | 'transition order' | 'call';
   text: string;
   blocks: string[];
 }
@@ -362,6 +363,15 @@ export function executionChanges(before: Software, after: Software): ExecutionCh
     const [there, were] = [new Set(inNow), new Set(inWas)];
     inNow.forEach((id, i) => { if (!were.has(id)) add(parent, 'order', `${id} is new in ${parent}. It runs ${i ? `after ${inNow[i - 1]}` : inNow.length > 1 ? `first, before ${inNow[1]}` : 'there alone'}.`, [id]); });
     for (const id of inWas) if (!there.has(id)) add(parent, 'order', `${id} does not run in ${parent} any more.`, [id]);
+  }
+
+  // A new call is no change of how one runs that was there. Checks says of each whether it comes first.
+  const calls = new Map(callOrders(before).map((x) => [`${x.call.from.id} ${x.call.provider.id}`, x.when]));
+  for (const { call: { caller, from, provider }, parent, when } of callOrders(after)) {
+    const had = calls.get(`${from.id} ${provider.id}`);
+    if (had === undefined || (had === 'before') === (when === 'before')) continue;
+    add(parent, 'call', when === 'before' ? `${from.id} now calls ${provider.id} before that has run in the same step, so it can read what is from before this step.`
+      : `${from.id} does not call ${provider.id} before that has run in the same step any more.`, [caller.id, provider.id]);
   }
 
   for (const b of blocksOf(after)) {

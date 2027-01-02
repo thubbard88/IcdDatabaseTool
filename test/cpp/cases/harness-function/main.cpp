@@ -1,5 +1,18 @@
 // The test of block exec/scale. Generated from working copy on baseline B1. Do not edit.
 #include "icd_blocks_test/exec/scale_test.hpp"
+
+#if defined(ICD_BLOCKS_NO_HAND_CODE)
+/** Hand code that the test needs is not there yet. So nothing is run, and nothing counts as passed. */
+int main(int argc, char** argv) {
+  const std::vector<::icd_test::Untested> all{
+      {"LLR 3/a", "Nothing is checked yet"},
+      {"LLR-1", "Scale the value by \"gain\" & <limit> \?\?/"},
+      {"LLR-2", ""},
+  };
+  const char* why = "Not run: hand code that this test needs has no Bazel label. BUILD.bazel says of which block.";
+  return ::icd_test::notWritten("exec/scale", all, why, argc, argv);
+}
+#else
 #include "icd_blocks_cases/exec/scale/LLR_3_a_8a9620.hpp"
 #include "icd_blocks_cases/exec/scale/LLR-1.hpp"
 #include "icd_blocks_cases/exec/scale/LLR-2.hpp"
@@ -80,3 +93,4 @@ int main(int argc, char** argv) {
   };
   return ::icd_test::run("exec/scale", all, runCase, "out port same_handle, as its type is opaque", argc, argv);
 }
+#endif

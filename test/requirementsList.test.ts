@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { againstList } from '../src/core/blocks/requirements';
 import { idleEntries, readRequirements, type Rules } from '../src/core/requirementsList/list';
+import { withBlocks } from './blocks/fixture';
 
 const RULES: Rules = { level: { by: 'id', high: ['HL-'], low: ['LL-'] }, retired: ['Deleted'] };
 const fixture = (file: string) => ({ file, text: readFileSync(`test/fixtures/requirements/${file}`, 'utf8') });
@@ -9,6 +11,56 @@ const read = (file: string, rules: Rules = RULES) => readRequirements([fixture(f
 const of = (file: string, text: string, rules: Rules = RULES) => readRequirements([{ file, text }], rules);
 const ids = (r: ReturnType<typeof read>) => r.requirements.map((x) => x.id);
 const lines = (r: ReturnType<typeof read>) => r.problems.map((x) => x.line);
+
+describe('a field that a StrictDoc file declares in its grammar', () => {
+  const grammar = (...fields: string[]) => `[DOCUMENT]
+TITLE: Made up
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: NOTE
+  FIELDS:
+  - TITLE: ONLY_OF_NOTES
+    TYPE: String
+    REQUIRED: False
+- TAG: REQUIREMENT
+  FIELDS:
+${fields.map((f) => `  - TITLE: ${f}\n    TYPE: String\n    REQUIRED: False\n`).join('')}  RELATIONS:
+  - TYPE: Parent
+
+`;
+  const asked = (head: string, field: string) => of('a.sdoc', `${head}[REQUIREMENT]\nUID: LL-1\n${field}\nTITLE: Kept\n`);
+
+  it('is no problem, also over several lines, and the requirement is read', () => {
+    for (const field of ['HOW_SHOWN: By a test', 'HOW_SHOWN: >>>\nBy a test.\n<<<']) {
+      const r = asked(grammar('UID', 'HOW_SHOWN', 'TITLE'), field);
+      expect(r.problems).toEqual([]);
+      expect(r.requirements).toMatchObject([{ id: 'LL-1', title: 'Kept' }]);
+    }
+  });
+
+  it('is one when it is not declared, or only for another kind of block', () => {
+    const said = (r: ReturnType<typeof of>) => r.problems.map((x) => x.text);
+    for (const field of ['HOW_SHOWM: By a test', 'ONLY_OF_NOTES: x']) {
+      expect(said(asked(grammar('HOW_SHOWN'), field)), field).toEqual([`The field "${field.split(':')[0]}" is not read. This is said once for each file.`]);
+    }
+    expect(said(asked('', 'HOW_SHOWN: x'))).toHaveLength(1);
+    // A grammar that is in another file was not read, so nobody knows what it declares.
+    expect(said(asked('[GRAMMAR]\nIMPORT_FROM_FILE: other.sgra\n\n', 'HOW_SHOWN: x'))).toHaveLength(1);
+  });
+
+  it('hides no other problem of that line: text behind RELATIONS, or a second title', () => {
+    expect(asked(grammar('RELATIONS'), 'RELATIONS: LL-2').problems).toMatchObject([{ text: expect.stringContaining('These relations are not read') }]);
+    expect(asked(grammar('TITLE'), 'TITLE: First').problems).toMatchObject([{ text: expect.stringContaining('a second time') }]);
+  });
+
+  it('leaves the comparison sure, and one that is not declared makes it unsure', () => {
+    const p = withBlocks();
+    const unsure = (head: string) => { const a = againstList(p, asked(head, 'HOW_SHOWN: x')); return a.assessed && a.unsure; };
+    expect(unsure(grammar('HOW_SHOWN'))).toBeUndefined();
+    expect(unsure(grammar())).toContain('1 problem');
+  });
+});
 
 describe('StrictDoc', () => {
   it('reads the fields, several parents, and passes over texts and reports an unknown field', () => {

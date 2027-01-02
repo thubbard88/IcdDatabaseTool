@@ -93,6 +93,7 @@ const FORMS: Form[] = [
   { name: 'The type in code', at: ['blocks'], of: withBlocks, open: () => showTypes('Queue'), box: 'Header to include' },
   { name: 'New member', at: ['blocks'], of: withBlocks, open: () => showTypes('NavState'), box: 'Name of the new member' },
   { name: 'Folders of the code', at: ['requirements', undefined, { tab: 'blocks' }], of: withBlocks, open: () => undefined, box: 'Source folder' },
+  { name: 'Requirement files', at: ['requirements', undefined, { tab: 'blocks' }], of: withBlocks, open: () => undefined, box: /^Statuses of a retired requirement/ },
   { name: 'New value', at: ['blocks'], of: withBlocks, open: () => showTypes('Mode'), box: 'Name of the new value' },
   { name: 'Need for sources', at: ['signals', 'ICD-SIG-0611'], of: () => needed(), open: () => press('Change the need for FCC-2'), box: 'Sources left after any one loss', value: '7' },
   { name: 'Why a source makes the value', at: ['signals', 'ICD-SIG-0611'], of: passedOn, open: () => { press('Every loss for FCC-2'); press('ADC-C makes the value itself'); }, box: 'Why ADC-C makes the value itself' },
@@ -158,7 +159,7 @@ const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
   'Rename a block': 'a key or the menu opens it', 'Name of a block': STAYS, 'New port': STAYS, 'New parameter': STAYS, 'New type': STAYS, 'The type in code': STAYS, 'New member': STAYS, 'New value': STAYS,
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
-  'Value of a logic element': STAYS, 'Port of a logic block': STAYS, 'Folders of the code': STAYS, 'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS, 'Condition of a transition': STAYS, 'New action of a state': STAYS,
+  'Value of a logic element': STAYS, 'Port of a logic block': STAYS, 'Folders of the code': STAYS, 'Requirement files': STAYS, 'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS, 'Condition of a transition': STAYS, 'New action of a state': STAYS,
   'Add a state to a chart': 'its button only opens it', 'Add a transition to a chart': 'its button only opens it',
   'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'A discrete value of a description': GOES, 'A contact of a description': GOES, 'Release': 'its button is off while it is open',
 };

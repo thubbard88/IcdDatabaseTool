@@ -35,6 +35,13 @@ const caseFolder = (path: readonly string[]): string => `${CASES_FOLDER}${path.j
 const blockLine = (id: string): string => commentLine(`// For block ${id}. Keep this line: by it the file is found when the block is renamed.`);
 /** The ID of the block that a file of the team is for, or undefined when it does not say so. */
 export const blockIn = (text: string): string | undefined => /^\/\/ For block (\S+)\. Keep this line/m.exec(text)?.[1];
+/** In a new make.hpp. While it stands there, the test of the block runs nothing and says so (#454). */
+const NOT_WRITTEN = 'ICD_BLOCKS_NOT_WRITTEN';
+/** BUILD.bazel gives it to a test that cannot be linked, as hand code that it needs has no label. */
+export const NO_HAND_CODE = 'ICD_BLOCKS_NO_HAND_CODE';
+/** Whether a make.hpp is still as it was made, so that the test of its block runs nothing. */
+export const isNotWritten = (text: string): boolean => new RegExp(`^[ \\t]*#[ \\t]*define[ \\t]+${NOT_WRITTEN}\\b`, 'm').test(text);
+export const REMOVE_LINE = `#define ${NOT_WRITTEN}`;
 /** The function of a file of cases. It depends on the ID of the requirement alone. */
 export const functionIn = (text: string): string | undefined => /^[^/\n]*\b(cases_\w+)\s*\(/m.exec(text)?.[1];
 const namespaceOf = (path: readonly string[]): string => ['icd_blocks_cases', ...path, 'icd_case'].join('::');
@@ -305,9 +312,10 @@ function makeFile(p: Project, block: SoftwareBlock, made: Made): HarnessFile | u
   return {
     path: `${caseFolder(path)}/make.hpp`,
     text: renderTemplate(MAKE_TEMPLATE, {
-      comments: [`// What the test of block ${commentLine(name)} needs from hand code.`, '// Written once. It is yours.', blockLine(block.id), '// The test does not compile until what is shown below is written.'],
+      comments: [`// What the test of block ${commentLine(name)} needs from hand code.`, '// Written once. It is yours.', blockLine(block.id)],
       header: `${testPath(path)}.hpp`,
       namespace: namespaceOf(path),
+      notWritten: NOT_WRITTEN,
       lines,
     }),
   };
@@ -403,11 +411,23 @@ function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonl
     ...compares(types, checked).not,
   ].join('; ');
 
+  // A chart or a logic block is generated whole, so its test never waits for hand code.
+  const notYet = !hand && block.kind !== 'parent' ? undefined : {
+    when: `#if ${make ? `defined(${NOT_WRITTEN}) || ` : ''}defined(${NO_HAND_CODE})`,
+    why: [
+      ...(make ? [`#if defined(${NO_HAND_CODE})`] : []),
+      '  const char* why = "Not run: hand code that this test needs has no Bazel label. BUILD.bazel says of which block.";',
+      ...(make ? ['#else', `  const char* why = "Not run: not written yet. Write what ${caseFolder(path)}/make.hpp shows, and remove its line ${REMOVE_LINE}.";`, '#endif'] : []),
+    ],
+  };
+
   return {
     path: `${testPath(path)}.cpp`,
     text: renderTemplate(RUNNER_TEMPLATE, {
       banner: banner(`The test of block ${name}`, source),
-      includes: [`${testPath(path)}.hpp`, ...(make ? [`${caseFolder(path)}/make.hpp`] : []), ...files.map((f) => f.path)],
+      includes: [`${testPath(path)}.hpp`, ...(make ? [`${caseFolder(path)}/make.hpp`] : []), ...(notYet ? [] : files.map((f) => f.path))],
+      notYet,
+      cases: notYet ? files.map((f) => f.path) : [],
       namespace: namespaceOf(path),
       held: [...ports.ins.map((x, i) => member(x, i, 'i')), ...ports.outs.map((x, i) => member(x, i, 'o'))],
       start: ports.ins.length

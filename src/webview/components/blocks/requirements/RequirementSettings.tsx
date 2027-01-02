@@ -12,7 +12,7 @@ import { Panel } from '../../ui';
 import { useRequirementEdit } from './useRequirementEdit';
 
 /** The boxes of the form: one entry for each line. */
-interface Fields { files: string; by: 'id' | 'file'; high: string; low: string; blocks: string }
+interface Fields { files: string; by: 'id' | 'file'; high: string; low: string; blocks: string; retired: string }
 
 const fieldsOf = (s: BlockSettings | undefined): Fields => ({
   files: (s?.requirementFiles ?? []).join('\n'),
@@ -20,6 +20,7 @@ const fieldsOf = (s: BlockSettings | undefined): Fields => ({
   high: (s?.requirementLevels?.high ?? []).join('\n'),
   low: (s?.requirementLevels?.low ?? []).join('\n'),
   blocks: (s?.requirementBlocks ?? []).join('\n'),
+  retired: (s?.retiredStatuses ?? []).join('\n'),
 });
 
 const linesOf = (text: string) => text.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -52,12 +53,13 @@ export function RequirementSettings({ read }: { read: RequirementRead | undefine
       const all = { ...fieldsOf(p.blockSettings), ...typed };
       return setRequirementSettings(p, {
         requirementFiles: linesOf(all.files), requirementBlocks: linesOf(all.blocks), requirementLevels: { by: all.by, high: linesOf(all.high), low: linesOf(all.low) },
+        retiredStatuses: linesOf(all.retired),
       });
     }, 'Applied.');
     if (done) discard();
   };
 
-  const box = (field: 'files' | 'high' | 'low' | 'blocks', label: string, help: string, example: string, wrong: string[] = []) => (
+  const box = (field: 'files' | 'high' | 'low' | 'blocks' | 'retired', label: string, help: string, example: string, wrong: string[] = []) => (
     <div className="field">
       <span><label htmlFor={`${uid}-${field}`}>{label}</label></span>
       <textarea
@@ -89,6 +91,7 @@ export function RequirementSettings({ read }: { read: RequirementRead | undefine
           {box('high', 'High level, one entry on each line', now.by === 'id' ? 'An entry is the start of an ID. * has no meaning in it.' : 'An entry is a file or a folder.', now.by === 'id' ? 'HLR-' : 'requirements/high')}
           {box('low', 'Low level, one entry on each line', 'The longest entry that fits wins. A level that a file says itself counts before these.', now.by === 'id' ? 'LLR-' : 'requirements/low')}
           {box('blocks', 'More StrictDoc blocks that are requirements, one on each line', 'Beside REQUIREMENT. Without [ ].', 'LOW_LEVEL')}
+          {box('retired', 'Statuses of a retired requirement, one on each line', 'A requirement with one of these statuses is left out, and counted. Upper and lower case do not matter.', 'Deleted')}
           <div className="row">
             <button type="submit" className="btn primary" aria-disabled={!changed} title={changed ? undefined : 'Nothing is changed.'}>Apply</button>
             {changed && <button type="button" className="btn" onClick={discard}>Discard</button>}

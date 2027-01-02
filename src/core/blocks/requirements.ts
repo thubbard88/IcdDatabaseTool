@@ -128,7 +128,7 @@ export function removeRequirement(p: Project, blockId: string, level: Level, id:
 }
 
 /** The settings of a project that say which requirement files are read, and how. */
-export type RequirementSettings = Pick<BlockSettings, 'requirementFiles' | 'requirementLevels' | 'requirementBlocks'>;
+export type RequirementSettings = Pick<BlockSettings, 'requirementFiles' | 'requirementLevels' | 'requirementBlocks' | 'retiredStatuses'>;
 
 const entriesOf = (list: readonly string[] | undefined): string[] => [...new Set((list ?? []).map((x) => x.trim()).filter(Boolean))];
 
@@ -138,7 +138,7 @@ const entriesOf = (list: readonly string[] | undefined): string[] => [...new Set
  * A new pattern that leads out of the project folder is refused. One that is stored already stays: nothing is read for it.
  */
 export function setRequirementSettings(p: Project, change: RequirementSettings): Result {
-  const { requirementFiles, requirementLevels, requirementBlocks, ...rest } = p.blockSettings ?? {};
+  const { requirementFiles, requirementLevels, requirementBlocks, retiredStatuses, ...rest } = p.blockSettings ?? {};
   const files = entriesOf(change.requirementFiles);
   for (const file of files) {
     const parts = requirementFiles?.includes(file) ? [] : patternParts(file);
@@ -146,6 +146,8 @@ export function setRequirementSettings(p: Project, change: RequirementSettings):
   }
   // The reader wants the names without the brackets that StrictDoc writes round them.
   const named = entriesOf(change.requirementBlocks?.map((x) => x.trim().replace(/^\[|\]$/g, '')));
+  // Upper and lower case do not matter to the reader, so one status is there once.
+  const retired = entriesOf(change.retiredStatuses).filter((x, i, all) => all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
   const level = change.requirementLevels;
   const [high, low] = [entriesOf(level?.high), entriesOf(level?.low)];
   const next: BlockSettings = {
@@ -154,6 +156,7 @@ export function setRequirementSettings(p: Project, change: RequirementSettings):
     ...(named.length && { requirementBlocks: named }),
     // "By ID" with no entry is what is meant without the setting.
     ...(level && (high.length || low.length || level.by === 'file') && { requirementLevels: { by: level.by, high, low } }),
+    ...(retired.length && { retiredStatuses: retired }),
   };
   if (alike(next, p.blockSettings ?? {})) return { project: p };
   if (Object.keys(next).length) return { project: { ...p, blockSettings: next } };

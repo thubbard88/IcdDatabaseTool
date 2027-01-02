@@ -194,7 +194,70 @@ describe('the files of a harness', () => {
       ')',
     ].join('\n'));
     expect(build).toContain('name = "exec_test"');
-    expect(text(built(classHarness()), 'BUILD.bazel')).toContain('# The hand code of exec/counter has no label, so :exec/counter_test does not link until the block has one.');
+    expect(text(built(classHarness()), 'BUILD.bazel')).toContain('# The hand code of exec/counter has no label. Until the block has one, :exec/counter_test can use only what its make.hpp holds itself.');
+  });
+
+  it('tells a test that cannot be linked that it runs nothing: of a function block without a label, and of each parent around it', () => {
+    const p = functionHarness();
+    const of_ = (x: Project) => [...text(built(x), 'BUILD.bazel').matchAll(/name = "([^"]+_test)",\n(?: {4}(?!name).*\n)*? {4}local_defines = \["ICD_BLOCKS_NO_HAND_CODE"\]/g)].map((m) => m[1]);
+    expect(of_(p)).toEqual(['exec/scale_test', 'exec_test']);
+    expect(text(built(p), 'BUILD.bazel')).toContain('# :exec_test runs nothing, and says so, until the hand code of exec/scale has a label.\ncc_test(');
+    expect(built(p).noLabel).toEqual([blockId(1), blockId(2)].map((block, i) => ({ block, reason: `${['exec', 'exec/scale'][i]}: the hand code of exec/scale has no Bazel label.` })));
+    const labelled = edited(p, blockId(2), (b) => ({ ...b, source: { ...b.source!, target: '//src:scale' } }));
+    expect([of_(labelled), built(labelled).noLabel]).toEqual([[], []]);
+    // Without BUILD.bazel a build of the team links them, and nobody here knows how.
+    expect(blockFiles(p, { source: SOURCE, bazel: false }).noLabel).toEqual([]);
+  });
+
+  it('names a block as not run while its make.hpp has the line, whatever else stands in it', () => {
+    const made = built(classHarness());
+    const path = 'icd_blocks_cases/exec/counter/make.hpp';
+    const notRun = (disk: [string, string][]) => compareFiles(made, new Map(disk), undefined, { workbench: '1', source: SOURCE }).notRun.map((x) => x.reason);
+    const first = made.once.find((f) => f.path === path)!.text;
+    const whole = `exec/counter: not written yet. Write what ${path} shows, and remove its line #define ICD_BLOCKS_NOT_WRITTEN.`;
+    expect(notRun([])).toEqual([whole, expect.stringContaining('exec: not written yet.')]);
+    for (const still of [first, first.replaceAll('\n', '\r\n'), `${first}// half done\n`, first.replace('#define', '  #  define')]) expect(notRun([[path, still]])).toContain(whole);
+    // A parent can wait for its make.hpp and for a label: it is one block.
+    const both = program([
+      block(1, 'exec', 'parent', []),
+      block(2, 'keeps', 'code', [out('a', of('int32'))], { parent: blockId(1), source: { form: 'class' } }),
+      block(3, 'adds', 'code', [out('b', of('int32'))], { parent: blockId(1), source: { form: 'function' } }),
+    ]);
+    const waits = compareFiles(built(both), new Map(), undefined, { workbench: '1', source: SOURCE }).notRun;
+    expect(waits.map((x) => x.block).sort()).toEqual([1, 2, 3].map(blockId));
+    expect(waits.find((x) => x.block === blockId(1))!.reason).toMatch(/^exec: not written yet\. .* Also, the hand code of exec\/adds has no Bazel label\.$/);
+    for (const done of [first.replace(/^#define.*\n/m, ''), first.replace('#define', '// #define')]) expect(notRun([[path, done]])).not.toContain(whole);
+  });
+
+  it('leaves the test programs out when the project or the run says so, and never loses or blames the files of the team', () => {
+    const p = classHarness();
+    const before = built(p);
+    for (const none of [blockFiles(p, { source: SOURCE, tests: false }), built({ ...p, blockSettings: { tests: false } })]) {
+      expect(none.files.map((f) => f.path).filter((x) => x.startsWith('icd_blocks_'))).toEqual([]);
+      expect(none.once).toEqual([]);
+      expect(text(none, 'BUILD.bazel')).not.toContain('cc_test');
+      const at = (x: Parameters<typeof compareFiles>[0], disk: ReadonlyMap<string, string>, last?: Manifest) => compareFiles(x, disk, last, { workbench: '1', source: SOURCE });
+      const disk = new Map([...before.files, ...before.once].map((f) => [f.path, f.text]));
+      const last = readManifest(at(before, disk).manifest.text) as Manifest;
+      const after = at(none, disk, last);
+      expect(after.remove).toContain('icd_blocks_test/harness.hpp');
+      expect(after.remove.filter((x) => x.startsWith('icd_blocks_cases/'))).toEqual([]);
+      expect(after.differences.filter((d) => d.path.startsWith('icd_blocks_cases/'))).toEqual([]);
+      expect(after.notRun).toEqual([]);
+      // They stay in the list, so that a later run with tests knows them.
+      expect((readManifest(after.manifest.text) as Manifest).once).toEqual(before.once.map((f) => f.path).sort());
+    }
+  });
+
+  it('gives the libraries the visibility of the settings, and never writes wrong data into the file', () => {
+    const line = (bazelVisibility?: string[]) => text(built({ ...classHarness(), blockSettings: { ...(bazelVisibility && { bazelVisibility }) } }), 'BUILD.bazel').split('\n').filter((l) => /visibility/.test(l));
+    for (const none of [undefined, []]) expect(line(none)).toEqual(['package(default_visibility = ["//visibility:public"])']);
+    expect(line(['//src/app:__subpackages__', ':friends'])).toEqual(['package(default_visibility = ["//src/app:__subpackages__", ":friends"])']);
+    for (const bad of ['//a"])\nload("//evil:x.bzl", "x")', '//a\n', 'public', 5 as unknown as string]) {
+      const all = line([bad]);
+      expect(all).toEqual([expect.stringMatching(/^# The visibility in the settings/), 'package(default_visibility = ["//visibility:private"])']);
+      expect(all.join('')).not.toContain('evil');
+    }
   });
 
   it('says which ports only hand on, and asks for the parts of a parent inside as one value', () => {
@@ -305,6 +368,37 @@ describe.skipIf(!there)('a compiled harness', () => {
     expect(result.stdout).toContain('Requirements without a result: 3 of 3: LLR 3/a, LLR-1, LLR-2.');
     expect(result.xml).toContain('tests="3" failures="0" errors="0" skipped="3"');
     expect(result.xml.match(/<skipped message="Not run: the case has no step."\/>/g)).toHaveLength(3);
+  });
+
+  it('builds before any hand code is written, runs nothing, and never says passed', { timeout: 120_000 }, async () => {
+    const [f, c] = [functionHarness(), classHarness()].map((p) => ({ p, made: built(p) }));
+    const all = (made: BlockFiles) => [...made.files, ...made.once].map((x) => [x.path, x.text] as [string, string]);
+    const written = 'Not run: not written yet. Write what icd_blocks_cases/exec/counter/make.hpp shows';
+    const label = 'Not run: hand code that this test needs has no Bazel label.';
+    for (const [files, path, defines, said, why] of [
+      [all(c.made), 'exec/counter', [], ['NOT RUN  LLR-7: Add the step while enabled'], written],
+      // A block that owns no requirement.
+      [all(c.made), 'exec', [], ['NOT RUN  no case'], 'Not run: not written yet.'],
+      [all(f.made), 'exec/scale', ['-DICD_BLOCKS_NO_HAND_CODE'], ['NOT RUN  LLR 3/a', 'NOT RUN  LLR-1', 'NOT RUN  LLR-2'], label],
+      // Both: the label comes first, as without it nothing can be linked.
+      [all(c.made), 'exec/counter', ['-DICD_BLOCKS_NO_HAND_CODE'], ['NOT RUN  LLR-7'], label],
+    ] as [[string, string][], string, string[], string[], string][]) {
+      const at = folder(files);
+      await compile(at, [`icd_blocks_test/${path}_test.cpp`, ...defines]);
+      const result = await ran(at);
+      expect(result.code).toBe(0);
+      for (const line of said) expect(result.stdout).toContain(line);
+      expect(result.stdout).toContain(why);
+      expect(result.stdout).toContain(`${path}: nothing was tested.`);
+      expect(result.stdout).not.toMatch(/passed/);
+      expect(result.xml).toContain(`tests="${said.length}" failures="0" errors="0" skipped="${said.length}"`);
+      for (const [args, env] of [[['--junit', 'report.xml', '--all-tested'], {}], [['--junit', 'report.xml'], { ICD_BLOCKS_ALL_TESTED: '1' }]] as const) {
+        const asked = await ran(at, [...args], env);
+        expect(asked.code).toBe(1);
+        expect(asked.xml).toContain(`failures="${said.length}" errors="0" skipped="0"`);
+      }
+      expect((await ran(at, ['--odd'])).code).toBe(2);
+    }
   });
 
   it('says so for a file of cases that gives none', { timeout: 120_000 }, async () => {

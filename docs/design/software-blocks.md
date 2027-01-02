@@ -207,6 +207,8 @@ interface BlockPlaces { id: string; at: Record<string, { x: number; y: number }>
 interface BlockSettings {
   sourceRoot?: string; generatedFolder?: string;  // relative to the project folder, with /
   bazel?: false;                  // absent: BUILD.bazel is written
+  bazelVisibility?: string[];     // labels. Absent: everybody
+  tests?: false;                  // absent: the test programs are written
   requirementFiles?: string[];
   requirementBlocks?: string[];   // StrictDoc blocks that count as requirements beside REQUIREMENT, such as LOW_LEVEL. Without [ ]
   requirementLevels?: { by: 'id' | 'file'; high: string[]; low: string[] };
@@ -448,7 +450,7 @@ blocksWrongTogether(mine, theirs, merged): { text: string; blocks: string[]; lin
 /** What is different in how the program runs. */
 executionChanges(before, after): ExecutionChange[]
 /** 'rate' includes the start step. */
-type ExecutionChange = { parent: string; what: 'order' | 'rate' | 'delay' | 'rate change' | 'initial value' | 'transition order'; text: string; blocks: string[] }
+type ExecutionChange = { parent: string; what: 'order' | 'rate' | 'delay' | 'rate change' | 'initial value' | 'transition order' | 'call'; text: string; blocks: string[] }
 ```
 
 `blocksWrongTogether` uses the same faults as Checks (`blockFaults`, `loops`, `resolvedOrder().against`, `chartFaults`, `logicFaults`). `together.ts` adds them to what it asks.
@@ -514,6 +516,14 @@ Later the editor can offer the same on a folder that it refuses: "Finish the mer
 4. Every line whose receiver was placed before its producer is reported: as part of a **loop** when it lies on a circle of lines without a delay, otherwise as **against the data**. Only a set order can cause the second: without set orders there is no such line, also beside a loop.
 
 So a set order is always kept among the blocks that have one, and nothing is repaired silently. The number in the corner is the **place** in the resolved order (1, 2, 3 …), not the number that was typed. The inspector shows both. Blocks inside have `<number of the parent>.<place>`. The root has no number.
+
+**A call can come before the step of its provider.** Calls give no order, and that stays: two blocks can call each other, and a call need not read what the step writes. But when the caller runs first, the call finds the provider as it was before this step. So that is a **warning** at the call line (`block-call`). It is no error, as the tool cannot see what the call reads (#454).
+
+- The two blocks that count are those directly inside the innermost block that holds both ends. So it is found through parents, and through a port that hands a call on. All calls through one line are one finding.
+- Only steps in which both run count, with the rates and the start steps of every level on the way. Two that never meet in one step give no warning.
+- It is none once **both** blocks have a set order, and not the same one: who set it has seen which runs first. Or the person accepts the warning, as any other. So no field is stored for "it is meant".
+- "How the program runs" says when a call that was there before now comes before its provider, or does not any more, also when a merge did it (`executionChanges`, `call`).
+- `callOrders` in `calls.ts` tells it, for both.
 
 ### Feedback
 
@@ -816,7 +826,7 @@ The class is in a file of its own, `calls.hpp`, in the folder of the provider. O
 
 **What the compiler does not see.** Two parameters of one type can be exchanged. In the diagram the names tell: `block-line-type` says it, and the port tag of a block changes with the order of the names. In hand code nothing tells. An override can write the parameters in another order, and a caller can pass the values in another order, and both compile. A type of its own for each parameter would stop that, but every call in hand code would then have to wrap each value. We do not do that. A case of the harness, or a review, finds it.
 
-**Findings (`block-call`).** A call port that calls without a line, but for one of a root: an error. A provider that is not a class block, and a call port on a chart or logic block: an error, and nothing is generated for the block, as the header and the calling code say. A parent inside with a provider port that no block inside answers: an error when it is called, else a warning. Blocks that call each other in a circle: a warning with the path, once for each group. The code is still generated, as each block has its own `calls.hpp`. A provider that is called by blocks of two rates: a warning, as a class block keeps state. Only the block that makes the call counts, not one that calls the caller. A call from outside has no rate and is not counted. What follows from another finding is not said: a call line that cannot be (`block-line-place`) closes no circle and has no rate. A call port cannot be optional: `optional` is for an in port with a value.
+**Findings (`block-call`).** A call port that calls without a line, but for one of a root: an error. A provider that is not a class block, and a call port on a chart or logic block: an error, and nothing is generated for the block, as the header and the calling code say. A parent inside with a provider port that no block inside answers: an error when it is called, else a warning. Blocks that call each other in a circle: a warning with the path, once for each group. The code is still generated, as each block has its own `calls.hpp`. A block that calls another one before that has run in the same step: a warning, see [Order](#order). A provider that is called by blocks of two rates: a warning, as a class block keeps state. Only the block that makes the call counts, not one that calls the caller. A call from outside has no rate and is not counted. What follows from another finding is not said: a call line that cannot be (`block-line-place`) closes no circle and has no rate. A call port cannot be optional: `optional` is for an in port with a value.
 
 ### Banner and bytes
 
@@ -840,13 +850,15 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 ### The command
 
-`icd-workbench blocks generate <folder> --out <folder> [--baseline <id>] [--check] [--into-existing] [--no-bazel]`
+`icd-workbench blocks generate <folder> --out <folder> [--baseline <id>] [--check] [--into-existing] [--no-bazel] [--no-tests]`
 
 `--out` is required, also when the project names a `generatedFolder`. The setting comes with the data, so a pull request could point the check of a CI job at another folder, which looks up to date. When `--out` leads to another place than the setting, the command says so in one line.
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 
 - `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing` and for `no longer used`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
+- **Every run names the blocks whose test runs nothing yet** (see [The harness](#the-harness)), and with `--check` they give exit code 21, `not assessed`, after 22 and 20. `--fail-on left-out` turns that off (#454).
+- `--no-tests`, or `blockSettings.tests: false`, writes no harness. What the team wrote stays, stays in `once`, and is not named as unused, as it waits for the tests to come back. Every run says that no block is tested.
 - A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
 - A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
 - **A file of the kind "once" that no test uses any more is named by every run, and `--check` fails for it** (`no longer used`): its block was renamed or moved, or does not own the requirement any more. Its cases are not run, and nobody would see it. Each has the ID of its block in a line, `// For block ICD-BLK-123456. …`, so it is named with that block, its new name, and the file where its cases belong. Found by `once` of the last `generated.json`, and by that line in every `.hpp` below `icd_blocks_cases/`, as a Git merge can lose the list. It is never moved, changed or removed, and stays in `once` while it is there. The files of a block that is left out are not named: they are used again when it is mended.
@@ -878,6 +890,7 @@ cc_library(name = "types", hdrs = ["icd_blocks/types.hpp"], includes = ["."])
 | Targets | One for the types, one for each block, with the path of the block as its name, and one for each `calls.hpp`, such as `exec/nav_filter/calls`. The library of a parent holds the calling code. One `cc_test` for each harness, `exec/nav_filter_test`. Sorted by name, and so are all lists |
 | Include paths | `includes = ["."]`, so that `#include "icd_blocks/…"` is the same with Bazel and with a plain `-I`. An include path from the root of the workspace would put the folder of the user into the files, and the same baseline would give other bytes |
 | Existing types | `BlockType.target`, each once, in `deps` of `:types` |
+| Visibility | `blockSettings.bazelVisibility`, else `//visibility:public`. Each value is held against a strict pattern of a label: no quote, space, line end or `..`. The edit, the command and the editor refuse another one. If one gets to the generator all the same, the file says `//visibility:private` and why, and never holds the text (#454) |
 | Hand code | `BlockSource.target` is the label of the library with the hand code. It depends on `:exec/nav_filter`, and `:exec` depends on it. Without a label there is a comment, and the program that links must name the library itself |
 | How the files reach Bazel | **Written by the command before Bazel runs, checked in**, and held by `--check` in the CI job of the team. Reviewers see the generated code, and a build needs neither Node nor the project. A Bazel rule that calls the command would need both inside the sandbox. We do not write one. Question 3 |
 | Harness | A `cc_test`. It writes JUnit XML to the path in `XML_OUTPUT_FILE`, as the Bazel test encyclopedia asks. Without Bazel: `--junit <file>` |
@@ -893,6 +906,10 @@ Tried outside the repository with Bazel 9.4.0 and `rules_cc` 0.2.14: this layout
 - **Every block has one**, as decided in item 12: leaf blocks, and parents. That of a parent runs all blocks inside together, with their hand code. A low-level requirement that a parent owns is tested there. A root uses its `Inputs` and `Outputs`.
 - It includes the header, and the cases. Each case has steps: `Inputs`, expected outputs, a tolerance. `Inputs` has a constructor with one parameter for each in port and no defaults, so a case that lacks a new port does not compile.
 - One file for each owned low-level requirement, with the ID in the name and in the JUnit report. So a new requirement adds a file and touches no other. #437 asked for one file for all, which cannot both belong to the team and grow.
+  - #454 asked again, as a block with many requirements has many small files. It stays. With one file the workbench would have to write into a file of the team to add a requirement, or leave it out and only say so. The list of files that no test uses, the runner, the signs in the editor and the C++ cases all go by the file of a requirement. If it is wanted: one file with all cases for a block that has none yet, and a file of its own for each requirement that comes later.
+- **A build of everything does not fail because hand code is not there yet** (#454). A new `make.hpp` holds `#define ICD_BLOCKS_NOT_WRITTEN`. While it does, the harness is a small program that runs nothing, reports each requirement as skipped with the reason, and ends with 0. Who writes `make.hpp` removes the line. So the generated files do not depend on what the team has written, and the same design gives the same bytes. A function block has no `make.hpp`: when it has no Bazel label, its `cc_test` and those of the parents around it get `ICD_BLOCKS_NO_HAND_CODE`, which does the same, as they could not be linked.
+  - Bazel knows only passed and failed, so it shows `PASSED` for such a test, as for a file without steps. That is why the command names these blocks at every run, and why `ICD_BLOCKS_ALL_TESTED` makes them fail, also where the block owns no requirement.
+  - Not chosen: no `cc_test` at all for such a block. Nobody would miss it. And the command would have to read hand code to write `BUILD.bazel`.
 - Enumerations are compared exactly, without a tolerance, and reported by name and number.
 - A case without steps, or with no value that is looked at, is reported as **skipped**, never as passed. A block that owns no low-level requirement has a harness without cases, and it says so.
 - Plain C++ with `main`. Exit code 1 when a case failed. **A skipped case does not fail the run**, as the empty files are there from the first day; the run says how many requirements have no result. A team asks for more with `--all-tested`, or `test --test_env=ICD_BLOCKS_ALL_TESTED=1` in `.bazelrc`: then a skipped case of a requirement is a failure, in the exit code and in the report. An environment variable, as `--test_arg` would also reach the tests that are not ours.
