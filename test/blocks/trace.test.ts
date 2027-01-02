@@ -28,6 +28,16 @@ describe('the reader of traces', () => {
     expect(readTrace('dt 1\nin\nout y:boolean\n| 1').rows).toEqual([{ line: 4, inputs: {}, outputs: { y: true } }]);
   });
 
+  it('lets others read a value in their own way, and refuses what they cannot read', () => {
+    const whole = (type: string, text: string) => (type === 'int64' && /^-?\d+$/.test(text) ? BigInt(text) : undefined);
+    expect(readTrace('dt 1\nin a:int64[2]\nout y:int64\n[1,2] | 9007199254740993', whole).rows[0]).toMatchObject({ inputs: { a: [1n, 2n] }, outputs: { y: 9007199254740993n } });
+    expect(() => readTrace('dt 1\nin a:int64\nout y:int64\n1.5 | 1', whole)).toThrow(/Line 4 .*a has to be a whole number/);
+  });
+
+  it.each(['0x10', '1e400', 'Infinity', 'NaN', '1.2.3', '+5', '1_0', '5.'])('a number that is not written as a decimal number, or is too large, is refused: %s', (text) => {
+    expect(() => readTrace(`dt 1\nin a:float64\nout y:float64\n${text} | 1`)).toThrow('Line 4 of the trace: a has to be a number');
+  });
+
   it.each([
     [`${HEAD}1 3.5 [1,0,1] nan [1,2]`, /Line 4 .*one "\|"/],
     [`${HEAD}1 3.5 | 1 [1,2]`, /2 values for 3 ports/],

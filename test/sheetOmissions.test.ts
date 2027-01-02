@@ -100,6 +100,8 @@ describe('what the list says', () => {
     expect(of(list, 'unitNeeds').flatMap((r) => r.what).join()).toContain('strapped');
     expect(of(list, 'unitNeeds').flatMap((r) => r.what).join()).toContain('portChanges');
     expect(names('sources')).toEqual([expect.stringMatching(/ at PFD-1$/)]);
+    expect(new Set(of(list, 'software').map((r) => r.in))).toEqual(new Set(['blocks', 'blockTypes', 'blockPlaces', 'project']));
+    expect(names('software')).toEqual(expect.arrayContaining(['exec', 'Settings of the software']));
     expect(of(list, 'provenance').length).toBeGreaterThanOrEqual(4);
     expect(of(list, 'oldLayouts')).toHaveLength(1);
     expect(of(list, 'endpoints').map((r) => r.in)).toEqual(expect.arrayContaining(['targets', 'signalBindings', 'configurations', 'symbolLists']));

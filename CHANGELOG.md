@@ -3,6 +3,7 @@
 ## Not released yet
 
 - **A project in PostgreSQL can hold software as blocks, also one with approvals.** Blocks and their types are part of the design there: a commit, an approval and a release hold for them as for the rest. This is form 5 of the protection, and the administrator [brings a database to it](docs/database.md#bring-the-protection-up-to-date) once. Until then a project with approvals takes no blocks and says so. Nothing changes for a project without them (#428).
+- **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. There is no screen for them yet. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
 - **"Not proven" is said as what it means:** the delay, or the error, is an estimate.

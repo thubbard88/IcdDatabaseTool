@@ -1,4 +1,40 @@
+import { flags } from '../cases';
 import { gate } from '../families';
 
-/** True when all are true. */
-export const and = gate('AND', (v) => v.every((x) => x), (v) => `(${v.join(' && ')})`);
+export const and = gate({
+  kind: 'AND',
+  help: {
+    text: 'True when all values are true.',
+    formula: 'a AND b',
+  },
+  cases: [
+    {
+      says: 'Two ports', options: { inputs: 2 }, in: flags(2), out: 'boolean',
+      rows: ['0 0 | 0', '0 1 | 0', '1 0 | 0', '1 1 | 1'],
+    },
+    {
+      says: 'One port with one value', options: { inputs: 1 }, in: flags(1), out: 'boolean',
+      rows: ['0 | 0', '1 | 1'],
+    },
+    {
+      says: 'Three ports', options: { inputs: 3 }, in: flags(3), out: 'boolean',
+      rows: ['0 0 0 | 0', '0 0 1 | 0', '0 1 0 | 0', '0 1 1 | 0', '1 0 0 | 0', '1 0 1 | 0', '1 1 0 | 0', '1 1 1 | 1'],
+    },
+    {
+      says: 'Eight ports: 0 to 8 true values, then some at other places', options: { inputs: 8 }, in: flags(8), out: 'boolean',
+      rows: ['0 0 0 0 0 0 0 0 | 0', '1 0 0 0 0 0 0 0 | 0', '1 1 0 0 0 0 0 0 | 0', '1 1 1 0 0 0 0 0 | 0', '1 1 1 1 0 0 0 0 | 0', '1 1 1 1 1 0 0 0 | 0', '1 1 1 1 1 1 0 0 | 0', '1 1 1 1 1 1 1 0 | 0', '1 1 1 1 1 1 1 1 | 1', '0 0 0 0 0 0 0 1 | 0', '0 1 0 1 0 1 0 1 | 0', '0 1 1 0 0 0 0 1 | 0'],
+    },
+    {
+      says: 'One port with a vector: one value for all of it', options: { inputs: 1 }, in: ['boolean[3]'], out: 'boolean',
+      rows: ['[0,0,0] | 0', '[0,0,1] | 0', '[0,1,0] | 0', '[0,1,1] | 0', '[1,0,0] | 0', '[1,0,1] | 0', '[1,1,0] | 0', '[1,1,1] | 1'],
+    },
+    {
+      says: 'A vector and a value: the value goes with each place', options: { inputs: 2 }, in: ['boolean[3]', 'boolean'], out: 'boolean[3]',
+      rows: ['[0,0,1] 0 | [0,0,0]', '[0,0,1] 1 | [0,0,1]', '[1,1,1] 0 | [0,0,0]', '[1,1,1] 1 | [1,1,1]'],
+    },
+    {
+      says: 'Two vectors: place by place', options: { inputs: 2 }, in: ['boolean[4]', 'boolean[4]'], out: 'boolean[4]',
+      rows: ['[0,0,1,1] [0,1,0,1] | [0,0,0,1]', '[1,1,0,0] [0,0,0,1] | [0,0,0,0]'],
+    },
+  ],
+}, (v) => v.every((x) => x), (v) => `(${v.join(' && ')})`);

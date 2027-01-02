@@ -1,4 +1,5 @@
-import type { Scalar, Shape, ValueType } from './basics';
+import type { BaseType, DataType, Scalar } from './basics';
+import type { ElementCase } from './cases';
 
 /**
  * What an element of a logic block is. Each element has one definition, in a file of its own in elements/, and
@@ -10,13 +11,13 @@ export const GROUPS = ['Gates', 'Comparison', 'Values', 'Memory and time', 'Arit
 export type Group = (typeof GROUPS)[number];
 
 /** One thing that goes into an element: its name for a sentence, and what it carries. */
-export interface Fed extends Shape { name: string }
+export interface Fed extends DataType { name: string }
 
 /** Where a value is worked out. */
 export interface At<O> {
   options: O;
   /** The type of what goes into each port. */
-  types: readonly ValueType[];
+  types: readonly BaseType[];
   /** The place in the vector of the result, from 0. */
   place: number;
   /** The time of one step in seconds. */
@@ -35,7 +36,7 @@ export interface Memory<O> {
    * For an element that gives only what it held, so that it reads its ports when the step is over and may be part of a
    * loop. It has to state what it gives, because that cannot be worked out from what goes in.
    */
-  delayed?(options: O): Shape;
+  delayed?(options: O): DataType;
 }
 
 /**
@@ -44,7 +45,14 @@ export interface Memory<O> {
  * Each is a name, because it may be written more than once. So the generator (#449) gives each result a name, and a second
  * one to an integer that goes to two ports: compilers warn when a value is compared with itself.
  */
-export interface CppExpression<O> { expression(v: readonly string[], at: At<O>): string }
+export interface CppExpression<O> {
+  /**
+   * A number that is written in the element and needs a name as well, in the type of the first port. `expression` gets the
+   * name as `own`. Written in place, GCC warns of some, such as an unsigned value >= 0U.
+   */
+  own?(at: At<O>): string | undefined;
+  expression(v: readonly string[], at: At<O>, own: string): string;
+}
 
 /** The translation for an element with memory. It has its own fields for each place of a vector. */
 export interface CppMemory<O> {
@@ -56,22 +64,46 @@ export interface CppMemory<O> {
   after?(v: readonly string[], field: (name: string) => string, at: At<O>): readonly string[];
 }
 
+/** How a person sets an option (#450). */
+export interface Control {
+  label: string;
+  /** All that can be chosen, when it is a closed list. */
+  choices?: readonly string[];
+}
+
+/** What a person reads about the element, in the palette, the inspector and the docs. */
+export interface Help {
+  /** What it gives. The first sentence stands for it in lists. */
+  text: string;
+  formula?: string;
+  /** What happens at the first step, at the limits of a type, and with a NaN. */
+  limits?: string;
+}
+
+/**
+ * The need name with which the elements of the first version with blocks are stored. An element that comes later has one of
+ * its own, logic-element-<kind>, so that an older version refuses a project that uses it.
+ */
+export const FIRST_NEED = 'software-blocks';
+
 export interface Definition<O extends { kind: string }> {
   /** The word that is stored. It never changes. */
   kind: O['kind'];
   group: Group;
   /** The name in the palette and in sentences. */
   name: string;
-  /** The short text on the element in a diagram. */
+  /** The short text on the element in a diagram. Screens ask `faceOf` in rules.ts, which calls it only when no option is wrong. */
   face(options: O): string;
   /** How many ports it has. 'inputs': the option with this name says it. */
-  ports: number | 'inputs';
+  ports: number | 'inputs' | ((options: O) => number);
+  /** What each port is for, from port 1. Left out where the ports are just 1, 2, 3. */
+  portNames?: readonly string[];
   /** What to say, after the name, about a line to a port that is not there, when "has no port 2." is not help enough. */
   noPort?(at: number): string | undefined;
   /** Every option with its check, which gives what is wrong, to go after the name. What is stored may be written by hand, so a check trusts no type. */
   options: { readonly [K in Exclude<keyof O, 'kind'>]-?: (options: O) => string | undefined };
   /** The rule on types, units and lengths: what it gives, or a sentence about what is wrong. `it` is its name in a sentence. */
-  gives(fed: readonly Fed[], options: O, it: string): Shape | string;
+  gives(fed: readonly Fed[], options: O, it: string): DataType | string;
   /** With one port, all values of the vector there are taken together and give one value. */
   gathers?: true;
   /** Its time in seconds. An element with a time needs the rate of the block. */
@@ -80,4 +112,13 @@ export interface Definition<O extends { kind: string }> {
   evaluate(v: readonly Scalar[], at: At<O>, held: Scalar | undefined): Scalar;
   memory?: Memory<O>;
   cpp: CppExpression<O> | CppMemory<O>;
+  /** The need name of the storage format. It is text, because the core does not know the storage. */
+  need: string;
+  controls: { readonly [K in Exclude<keyof O, 'kind'>]-?: Control };
+  help: Help;
+  /**
+   * Worked out by hand from the rule, never copied from `evaluate`: every row of the truth table, the first step, the limits,
+   * and each option. They test the evaluator and the C++, and they are the tables of the docs.
+   */
+  cases: readonly ElementCase<O>[];
 }

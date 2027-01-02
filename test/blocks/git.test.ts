@@ -70,6 +70,17 @@ describe('Git stops at each thing that is one value', () => {
   });
 });
 
+it('Git stops where two added ports next to each other, and both can be kept', async () => {
+  const port = (n: string, name: string): Edit => block(BLOCK.filter, (b) => { b.ports.push({ id: `${BLOCK.filter}-P${n}`, name, place: 9, direction: 'in' }); });
+  const [file] = await merged(port('999997', 'one'), port('999998', 'two'));
+  expect(file).toBe(`blocks/${BLOCK.filter}.json`);
+  await expect(repo().load()).rejects.toThrow(file);
+  // Lines that both ports have alike are outside of Git's question, so the whole ports are taken from the two branches.
+  const [ours, theirs] = ['2', '3'].map((n) => JSON.parse(git('show', `:${n}:${file}`)) as { block: { ports: unknown[] } });
+  writeFileSync(join(dir, file), JSON.stringify({ block: { ...ours.block, ports: [...ours.block.ports, theirs.block.ports.at(-1)] } }));
+  expect((await load()).blocks!.find((b) => b.id === BLOCK.filter)!.ports.slice(-2).map((x) => x.name)).toEqual(['one', 'two']);
+});
+
 describe('Git goes through', () => {
   const both: [string, Edit, Edit, (p: Project) => void][] = [
     ['two people change different blocks', block(BLOCK.filter, (b) => { b.name = 'kalman'; }), block(BLOCK.monitor, (b) => { b.rateHz = 50; }), (p) => expect([p.blocks![1].name, p.blocks![2].rateHz]).toEqual(['kalman', 50])],

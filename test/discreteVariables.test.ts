@@ -27,6 +27,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 import { readFolder, writeFolder } from './folder';
+import { withBlocks } from './blocks/fixture';
 import { made } from './integrationFixture';
 import { servers, type Server } from './postgresServer';
 import { checked, fromFiles, jsonRepository, postgresRepository, toFiles } from './present';
@@ -250,6 +251,16 @@ describe.skipIf(!there)('version 0.0.30', () => {
     expect(readFolder(dir)).toEqual(files);
   });
 
+  it('refuses a folder with blocks of software, also one that it had open before, and leaves it alone', async () => {
+    await save(base);
+    const seen = await new old.json(dir).load();
+    await save(withBlocks(base));
+    const files = readFolder(dir);
+    await expect(new old.json(dir).load()).rejects.toThrow(/format 7.*newer version/);
+    await expect(new old.json(dir).save(seen.project, seen.revision)).rejects.toThrow(/format 7.*newer version/);
+    expect(readFolder(dir)).toEqual(files);
+  });
+
   it('refuses every journal with number 6, for either reason, and this version finishes them', async () => {
     const withTarget = addTarget(base, { key: 'sil', name: 'SIL', kind: 'software', names: 'lru' });
     const listed = (p: Project) => made(setSymbolList(p, { id: withTarget.id!, file: 'b.csv', read: '2026-01-02', symbols: [{ name: 'a' }] })).project;
@@ -293,8 +304,10 @@ describe.skipIf(!there)('version 0.0.30', () => {
       const open = (n: string) => checked(postgresRepository(n, { connect: () => server.connect(), user: 'me' }));
       await open('with').save(both, EMPTY);
       await open('without').save(base, EMPTY);
+      await open('blocks').save(withBlocks(base), EMPTY);
       const from = (n: string) => new old.pg(n, { connect: () => server.connect(), user: 'old' });
       await expect(from('with').load()).rejects.toThrow(/format 6.*newer version/);
+      await expect(from('blocks').load()).rejects.toThrow(/format 7.*newer version/);
       expect((await from('without').load()).project).toBeTruthy();
     } finally { await server.stop(); }
   }, 60_000);
