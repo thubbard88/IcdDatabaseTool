@@ -9,6 +9,7 @@ import { stepTimeOf } from '../../../core/blocks/order';
 import { blockChain, shownItem } from '../../../core/targets';
 import type { Project, SoftwareBlock } from '../../../core/model/types';
 import { cameBack, Go, select as choose } from '../../lib/router';
+import { applied } from '../../lib/openEdits';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { Columns, Page, PageHead, Panel } from '../ui';
@@ -22,6 +23,7 @@ import { BlockFields, PortFields } from './BlockForms';
 import { LogicCanvas } from './Diagram';
 import { drawLogic } from './drawing';
 import { type Act, ElementForm } from './ElementForm';
+import { FIELD } from './Field';
 import { LogicLists } from './Lists';
 import { Palette } from './Palette';
 import { arranged, moved, movedIn, withPlaces } from './places';
@@ -144,7 +146,12 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
     setFocus({ id: made.id });
   };
 
-  const done = () => { setRemoval(undefined); selectItem(undefined); setFocus({}); };
+  const done = () => {
+    // What was typed for something that is removed goes with it, so nothing is asked about it.
+    const left = blockById(current(), block.id);
+    if (item !== undefined && left && !logicOf(current(), block.id).lines.some((l) => l.id === item) && ![...elementsOf(left), ...left.ports].some((x) => x.id === item)) applied(FIELD);
+    setRemoval(undefined); selectItem(undefined); setFocus({});
+  };
   /** What removing an element or a port takes with it. Undefined: it is not there any more. */
   const removalOf = (p: Project, id: string): Removal | { refused: string } | undefined => {
     const isPort = !!portById(p, id);

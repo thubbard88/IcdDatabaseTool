@@ -165,6 +165,7 @@ export function ElementForm({ block, element, names, faults, dt, act, ask, onRem
       <Editing>
         <div className="bk-edit">
           <Text label="Name (optional)" name="element-name" value={element.name ?? ''} onDo={(name) => set('Changed the name', { name: name.trim() })} />
+          <Text label="Description" name="element-description" value={element.description ?? ''} onDo={(description) => set('Changed the description', { description: description.trim() })} />
           {definition && Object.entries(definition.controls).map((entry) => control(entry as [string, { label: string; choices?: readonly string[] }]))}
           {Array.from({ length: ports }, (_, i) => {
             const at = i + 1;

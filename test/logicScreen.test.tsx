@@ -288,6 +288,28 @@ describe('the face of an element', () => {
   });
 });
 
+it('keeps why an element is as it is, and takes it away when the field is emptied', () => {
+  const made = empty();
+  const gate = done(addElement(made.p, made.block, 'AND'));
+  open(gate.p, made.block, gate.id);
+  const stored = () => blockById(store.project, made.block)!.logic!.elements[0].description;
+  commit('Description', 'Both channels have to agree.');
+  expect(stored()).toBe('Both channels have to agree.');
+  commit('Description', '');
+  expect(stored()).toBeUndefined();
+});
+
+it('removes an element without a question about a value that was refused in it', () => {
+  const made = empty();
+  const gate = done(addElement(made.p, made.block, 'AND'));
+  open(gate.p, made.block, gate.id);
+  commit('Number of ports', 'many');
+  press('Remove element');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(blockById(store.project, made.block)!.logic).toBeUndefined();
+  expect(main().queryByText(/not in the project any more/)).toBeNull();
+});
+
 describe('a damaged or very large diagram', () => {
   it('is drawn with an ID that is there twice, without a word of the program itself', () => {
     const made = empty();

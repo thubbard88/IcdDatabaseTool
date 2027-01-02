@@ -147,7 +147,7 @@ function optionWrong(p: Project, element: Stored, options: readonly string[]): s
 }
 
 /**
- * Sets the name and options of an element. One that is handed over as undefined is taken away. Ports that the element has
+ * Sets the name, the description and the options of an element. One that is handed over as undefined is taken away. Ports that the element has
  * no longer lose their lines, which `gone` names.
  *
  * A number that is written takes the type and unit of port 1. A number that stands there for another unit is never taken
@@ -160,7 +160,7 @@ export function setElement(p: Project, blockId: string, elementId: string, chang
   const definition = definitionOf(element);
   const next = { ...element } as unknown as Record<string, unknown>;
   for (const [key, value] of Object.entries(change)) {
-    if (value === undefined || (key === 'name' && value === '')) delete next[key]; else next[key] = value;
+    if (value === undefined || ((key === 'name' || key === 'description') && value === '')) delete next[key]; else next[key] = value;
   }
   if (!definition) return alike(next, element) ? { project: p } : setInside(p, withElement(block, element, next as unknown as Stored));
 

@@ -64,6 +64,13 @@ const passedOn = () => {
   return needed({ ...p, devices, roles: { ...p.roles, 'ICD-MSG-0201': { ...p.roles['ICD-MSG-0201'], 'ADC-C': 'S' } } });
 };
 
+/** A logic block with one comparison. */
+const monitor = (): Project => ({ ...sample(), blocks: [{
+  id: 'ICD-BLK-900001', name: 'monitor', kind: 'logic', ports: [{ id: 'ICD-BLK-900001-P1', name: 'height', place: 1, direction: 'in', type: { base: 'double', unit: 'ft' } }],
+  logic: { elements: [{ id: 'ICD-BLK-900001-E1', kind: 'compare', op: '>', value: ['50'], type: { base: 'double', unit: 'ft' }, from: { 1: 'ICD-BLK-900001-P1' } }] },
+}] });
+const LIMIT: At = ['blocks', undefined, { block: 'ICD-BLK-900001', item: 'ICD-BLK-900001-E1' }];
+
 const FORMS: Form[] = [
   { name: 'Need for sources', at: ['signals', 'ICD-SIG-0611'], of: () => needed(), open: () => press('Change the need for FCC-2'), box: 'Sources left after any one loss', value: '7' },
   { name: 'Why a source makes the value', at: ['signals', 'ICD-SIG-0611'], of: passedOn, open: () => { press('Every loss for FCC-2'); press('ADC-C makes the value itself'); }, box: 'Why ADC-C makes the value itself' },
@@ -115,6 +122,8 @@ const FORMS: Form[] = [
   { name: 'Approval', at: ['baselines'], open: () => undefined, box: 'Ask for another approval' },
   { name: 'Record an approval', at: ['baselines'], of: releasable, open: () => press(/^Record /), box: /name|by/i },
   { name: 'Change request', at: ['changes'], open: () => act(() => store.update((p) => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, owner: 'x' })) }))), box: /^Change request/ },
+  { name: 'Value of a logic element', at: LIMIT, of: monitor, open: () => undefined, box: /^Compare with/ },
+  { name: 'Port of a logic block', at: ['blocks', undefined, { block: 'ICD-BLK-900001' }], of: monitor, open: () => undefined, box: 'Port name' },
 ];
 
 /** The forms that no button closes again, and why. */
@@ -122,7 +131,7 @@ const GOES = 'its button gives way to the form';
 const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
-  'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
+  'Value of a logic element': STAYS, 'Port of a logic block': STAYS, 'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
   'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'A discrete value of a description': GOES, 'A contact of a description': GOES, 'Release': 'its button is off while it is open',
 };
 const closer = (f: Form) => (f.around ? main().getAllByRole('button', { name: f.around })[0] : opener);
@@ -219,7 +228,9 @@ describe('the rule', () => {
     const src = join(__dirname, '../src/webview');
     // Steps of a guided workflow, which keep a draft.
     const guided = ['components/addSignal/Setup.tsx', 'components/guided/LruSetup.tsx'];
-    const files = readdirSync(src, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && !guided.includes(f));
+    // Nothing of the project is typed there: a search for an element, and values to try a diagram with.
+    const nothing = ['components/logic/Palette.tsx', 'components/logic/TryIt.tsx'];
+    const files = readdirSync(src, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && !guided.includes(f) && !nothing.includes(f));
     const forms = files.filter((f) => /<form|onSubmit=\{/.test(readFileSync(join(src, f), 'utf8')));
     expect(forms.length).toBeGreaterThan(25);
     expect(forms.filter((f) => !/useUnapplied\('/.test(readFileSync(join(src, f), 'utf8')) && !/useUnapplied\(key/.test(readFileSync(join(src, f), 'utf8')))).toEqual([]);

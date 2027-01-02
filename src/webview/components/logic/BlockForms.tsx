@@ -4,6 +4,7 @@ import { elementsOf, joinLogic, removeLogicLine } from '../../../core/blocks/log
 import type { LogicFault } from '../../../core/blocks/logic/rules';
 import type { BlockPort, DataType, SoftwareBlock } from '../../../core/model/types';
 import { useProject } from '../../model/store';
+import { useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { type Act, typeChoices } from './ElementForm';
 import { Choice, Text } from './Field';
@@ -51,6 +52,7 @@ export function BlockFields({ block, act }: { block: SoftwareBlock; act: Act }) 
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [base, setBase] = useState('bool');
   const [why, setWhy] = useState<string>();
+  useUnapplied('logic-port', 'Add a port', name !== '', () => { setName(''); setWhy(undefined); });
   const addOne = () => {
     const port = name.trim();
     const refused = act(`Added port ${port} to block ${block.name}`, (p) => addPort(p, block.id, { name: port, direction, type: { base } }));
