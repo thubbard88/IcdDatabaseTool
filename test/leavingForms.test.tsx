@@ -74,6 +74,7 @@ const showTypes = (name?: string) => {
 const blocksAt = (item?: string, block = item && BLOCK.exec): At => ['blocks', undefined, { ...(block && { block }), ...(item && { item }) }];
 /** The diagram of blocks, and not their types. */
 const showBlocks = () => { const types = main().getByRole('button', { name: 'Types' }); if (types.getAttribute('aria-pressed') === 'true') fireEvent.click(types); };
+const CHART: At = ['blocks', undefined, { block: BLOCK.modes }];
 
 const FORMS: Form[] = [
   { name: 'New block', at: ['blocks'], of: withBlocks, open: () => { showBlocks(); press('Add block'); }, box: 'Name' },
@@ -135,6 +136,10 @@ const FORMS: Form[] = [
   { name: 'Sampling method', at: ['timing'], open: () => { fireEvent.click(main().getAllByRole('tab').find((t) => /Sampling|Error/i.test(t.textContent!))!); press('Add method'); }, box: /^Name/ },
   { name: 'Approval', at: ['baselines'], open: () => undefined, box: 'Ask for another approval' },
   { name: 'Record an approval', at: ['baselines'], of: releasable, open: () => press(/^Record /), box: /name|by/i },
+  { name: 'Add a state to a chart', at: ['blocks', undefined, { block: BLOCK.modes, item: `${BLOCK.modes}-S100001` }], of: () => withBlocks(), open: () => press('Add state'), box: 'Name' },
+  { name: 'Add a transition to a chart', at: CHART, of: () => withBlocks(), open: () => press('Add transition'), box: /^Condition/ },
+  { name: 'Condition of a transition', at: ['blocks', undefined, { block: BLOCK.modes, item: `${BLOCK.modes}-T100001` }], of: () => withBlocks(), open: () => undefined, box: /^Condition/ },
+  { name: 'New action of a state', at: ['blocks', undefined, { block: BLOCK.modes, item: `${BLOCK.modes}-S100001` }], of: () => withBlocks(), open: () => undefined, box: 'Value of a new exit action' },
   { name: 'Change request', at: ['changes'], open: () => act(() => store.update((p) => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, owner: 'x' })) }))), box: /^Change request/ },
 ];
 
@@ -144,7 +149,8 @@ const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
   'Rename a block': 'a key or the menu opens it', 'Name of a block': STAYS, 'New port': STAYS, 'New parameter': STAYS, 'New type': STAYS, 'The type in code': STAYS, 'New member': STAYS, 'New value': STAYS,
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
-  'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
+  'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS, 'Condition of a transition': STAYS, 'New action of a state': STAYS,
+  'Add a state to a chart': 'its button only opens it', 'Add a transition to a chart': 'its button only opens it',
   'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'A discrete value of a description': GOES, 'A contact of a description': GOES, 'Release': 'its button is off while it is open',
 };
 const closer = (f: Form) => (f.around ? main().getAllByRole('button', { name: f.around })[0] : opener);

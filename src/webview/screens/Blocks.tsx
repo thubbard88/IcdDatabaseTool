@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { BlockDiagram } from '../components/blocks/Diagram';
+import { ChartView } from '../components/chart/ChartView';
 import { AGAINST, drawingOf, NO_WAY } from '../components/blocks/drawing';
 import { FindingList } from '../components/blocks/FindingList';
 import { placeFindings, saysOrder, type Marks } from '../components/blocks/findings';
@@ -110,6 +111,7 @@ export function Blocks({ target }: { target?: Target }) {
 
   const inside = childrenOf(project, open?.id);
   const blocks = [...inside].sort(byName);
+  const chart = open?.kind === 'chart' && !inside.length ? open : undefined;
   const lost = open ? [] : [...blocksWithoutRoot(project.blocks ?? [])].sort(byName);
   const lines = open ? linesOf(project, open.id).map((line) => ({ line, to: endName(project, line.to) })).sort((a, b) => a.to.localeCompare(b.to)) : [];
   const parents = useMemo(() => new Set((project.blocks ?? []).filter((b) => b.kind === 'parent').map((b) => b.id)), [project.blocks]);
@@ -204,8 +206,9 @@ export function Blocks({ target }: { target?: Target }) {
         {edit.bar}
       </div>
       {edit.forms}
-      <div ref={main} className="bk-main" onKeyDown={edit.onKeyDown}>
-      <Columns
+      {/* A chart has keys of its own. */}
+      <div ref={main} className="bk-main" onKeyDown={chart ? undefined : edit.onKeyDown}>
+      {chart ? <ChartView key={chart.id} block={chart} item={item} shown={shown} list={!!view.list} findings={findings} panel={edit.panel} pick={pick} /> : <Columns
         main={!view.list ? (
           <>
             {drawing && (drawing.boxes.length > 0 || drawing.edges.length > 0) ? (
@@ -281,7 +284,7 @@ export function Blocks({ target }: { target?: Target }) {
         aside={shown
           ? <><Properties found={shown} pick={pick} marks={shown.kind === 'block' ? marks.get(shown.block.id) : items.get(item!)} />{edit.panel}</>
           : <p className="secondary">Select a block to read all its values.</p>}
-      />
+      />}
       </div>
     </Page>
   );

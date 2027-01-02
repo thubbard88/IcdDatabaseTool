@@ -3,7 +3,7 @@ import { isTimed, parts, readValue, RESERVED, type Condition } from './condition
 import { actionUnitProblems, unitProblems, valueProblems } from './conditionTypes';
 import { parseCondition } from './parse';
 import { inOrder, isInner, staysIn, stateTree, type StateTree } from './tree';
-import type { Chart, ChartAction, ChartPort, ChartState } from './types';
+import type { Chart, ChartAction, ChartPort, ChartState, ChartTransition } from './types';
 import { firstValue, isUntyped, NO_TYPE } from './values';
 
 /** What is wrong with a chart. One cause gives one fault. checks/charts.ts makes findings of them. */
@@ -11,7 +11,7 @@ import { firstValue, isUntyped, NO_TYPE } from './values';
 export type ChartFaultKind =
   | 'no-state' | 'same-id' | 'same-name' | 'port-name' | 'reserved-name' | 'port-type' | 'outer' | 'no-default' | 'wrong-default' | 'transition-end'
   | 'same-order' | 'wrong-order' | 'condition' | 'action' | 'never-assigned' | 'unreachable' | 'no-rate' | 'wrong-rate' | 'time-too-long'
-  | 'first-value' | 'old-unit' | 'enters-again';
+  | 'first-value' | 'old-unit' | 'enters-again' | 'never-taken';
 
 export interface ChartFault {
   kind: ChartFaultKind;
@@ -23,7 +23,7 @@ export interface ChartFault {
 }
 
 /** The chart runs with these, and a person can want it so. */
-export const CHART_WARNINGS: readonly ChartFaultKind[] = ['unreachable', 'enters-again', 'never-assigned'];
+export const CHART_WARNINGS: readonly ChartFaultKind[] = ['unreachable', 'enters-again', 'never-taken', 'never-assigned'];
 
 /** As C++ allows it. Names with two underscores at the start belong to the compiler. */
 const NAME = /^(?!__)[A-Za-z_]\w*$/;
@@ -95,6 +95,13 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
     if (dt === undefined) { waiting.push(t.id); continue; }
     const longest = parts(read.value).reduce((most, c) => (c.kind === 'duration' || c.kind === 'after' ? Math.max(most, c.seconds) : most), 0);
     if (stepsOf(longest, dt) > MAX_STEPS) add('time-too-long', [t.id], `${label} waits for ${longest} s. That is more than ${MAX_STEPS} steps of ${dt} s. Use a shorter time or a lower rate.`);
+  }
+  if (!found.some((f) => f.kind === 'outer')) for (const { first, never } of neverTaken(chart, tree, usable)) {
+    const name = (t: ChartTransition) => `from ${nameOf(t.from)} to ${nameOf(t.to)}`;
+    const rest = never.length > 3 ? ` and ${never.length - 2} more` : '';
+    const those = never.slice(0, rest ? 2 : 3).map((t) => `the one ${name(t)}`);
+    const named = rest ? those.join(', ') + rest : those.join(' and ');
+    add('never-taken', [first.id, ...never.map((t) => t.id)], `The transition ${name(first)} is always true and is looked at before ${named}. So ${never.length === 1 ? 'that one is' : 'those are'} never taken. Give the first one a condition${never.every((t) => t.from === first.from && isInner(tree, t) === isInner(tree, first)) ? ', or put it last' : ''}.`, false);
   }
   if (waiting.length) {
     const [only] = chart.transitions.filter((t) => t.id === waiting[0]);
@@ -172,6 +179,31 @@ function lasts(c: Condition): 'always' | 'never' | 'once true' | 'depends' {
   const both = [lasts(c.left), lasts(c.right)];
   // The first that one of the two sides is, says it.
   return (c.kind === 'and' ? ['never', 'depends', 'once true'] as const : ['always', 'once true', 'depends'] as const).find((x) => both.includes(x)) ?? both[0];
+}
+
+/**
+ * Each transition that is always true, with those that can never be taken because of it: the later ones of its state and sort, and
+ * after one that leaves its state also the inner ones and all of the states inside (R5). One inner transition that is always true
+ * keeps the states inside from being looked at too, which 'enters-again' says. Each is named once, with the outermost cause.
+ */
+function neverTaken(chart: Chart, tree: StateTree, ports: ChartPort[]): { first: ChartTransition; never: ChartTransition[] }[] {
+  const from = new Map<string, ChartTransition[]>();
+  for (const t of chart.transitions) if (tree.byId.has(t.from) && tree.byId.has(t.to)) from.set(t.from, [...(from.get(t.from) ?? []), t]);
+  const always = (t: ChartTransition) => { const read = parseCondition(t.condition, ports); return 'value' in read && lasts(read.value) === 'always'; };
+  const gone = new Set<string>();
+  const out: { first: ChartTransition; never: ChartTransition[] }[] = [];
+  for (const s of [...chart.states].sort((a, b) => tree.path(a.id).length - tree.path(b.id).length)) {
+    for (const inner of [false, true]) {
+      const first = (from.get(s.id) ?? []).filter((t) => !gone.has(t.id) && isInner(tree, t) === inner && always(t)).sort((a, b) => a.order - b.order)[0];
+      if (!first) continue;
+      const after = (t: ChartTransition) => (t.from === s.id ? (isInner(tree, t) === inner ? t.order > first.order : !inner) : !inner && tree.holds(s.id, t.from));
+      const never = chart.transitions.filter((t) => from.get(t.from)?.includes(t) && !gone.has(t.id) && after(t));
+      if (!never.length) continue;
+      for (const t of never) gone.add(t.id);
+      out.push({ first, never });
+    }
+  }
+  return out;
 }
 
 /** The states that some way of transitions leads to. It does not look at whether a condition can ever be true. */
