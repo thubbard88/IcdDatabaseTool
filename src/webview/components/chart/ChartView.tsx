@@ -133,7 +133,7 @@ function removalOf(p: Project, blockId: string, stateId: string): Removal | unde
   const edit = (q: Project) => removeState(q, blockId, stateId);
   const tried = name === undefined ? undefined : edit(p);
   if (!tried || 'refused' in tried) return undefined;
-  return { title: `Remove state ${name}?`, button: 'Remove', said: `Removed state ${name}`, edit, gone: tried.gone ?? [], blocks: [], again: (q) => removalOf(q, blockId, stateId) };
+  return { title: `Remove state ${name}?`, button: 'Remove', said: `Removed state ${name}`, edit, gone: tried.gone ?? [], again: (q) => removalOf(q, blockId, stateId) };
 }
 
 /** The first edit inside a chart stores the places of all its states, as they are drawn (section 4 of the design page). */

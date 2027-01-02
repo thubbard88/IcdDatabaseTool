@@ -10,6 +10,7 @@ export const select: Definition<{ kind: 'select' }> = {
   evaluate: (v) => (v[0] ? v[1] : v[2]),
   cpp: { expression: ([s, a, b]) => `(${s} ? ${a} : ${b})` },
   need: FIRST_NEED,
+  begins: {},
   controls: {},
   help: {
     text: 'Port 2 when port 1 is true, and port 3 when it is false. Ports 2 and 3 have the same type and unit. They can be numbers, booleans or enumerations.',

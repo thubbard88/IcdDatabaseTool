@@ -254,6 +254,19 @@ export function setBlockKind(p: Project, blockId: string, kind: BlockKind): Resu
   return noted(p, { project: replaced(p, new Map([[block, { ...rest, kind }]])) });
 }
 
+/**
+ * For the edits inside a block (logic/edit.ts): the record of one block as it is after an edit. What was taken out of it is
+ * noted, and `drawn` are the things that are not drawn inside it any more.
+ */
+export function setInside(p: Project, next: SoftwareBlock, { gone, drawn }: { gone?: Gone[]; drawn?: readonly string[] } = {}): Result {
+  const block = blockById(p, next.id);
+  if (!block) return refuse(NO_BLOCK);
+  if (next === block) return { project: p };
+  const project = replaced(p, new Map([[block, next]]));
+  const without = drawn?.length ? withoutPlaces(project, new Set(), (drawing, key) => drawing === block.id && drawn.includes(key)) : project;
+  return noted(p, { project: without, ...(gone?.length && { gone }) });
+}
+
 export function setBlock(p: Project, blockId: string, change: { description?: string; lrus?: string[] }): Result {
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);

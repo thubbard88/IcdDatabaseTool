@@ -89,7 +89,7 @@ export function ConfirmRemoval({ removal, again, onDo, onClose }: { removal: Rem
       {again && <p className="bk-why" role="alert">The project has changed since this was shown. Look at it again.</p>}
       <p>This goes with it:</p>
       <ul>{removal.gone.map((g) => <li key={`${g.what} ${g.id}`}>{g.text}</li>)}</ul>
-      <RequirementsLost blocks={removal.blocks} />
+      {removal.blocks && <RequirementsLost blocks={removal.blocks} />}
       <div className="row">
         <Editing><button type="button" className="btn danger" onClick={onDo}>{removal.button}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Keep it</button>

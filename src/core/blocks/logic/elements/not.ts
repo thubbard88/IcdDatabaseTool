@@ -10,6 +10,7 @@ export const not: Definition<{ kind: 'NOT'; inputs?: number }> = {
   evaluate: (v) => !v[0],
   cpp: { expression: ([a]) => `(!${a})` },
   need: FIRST_NEED,
+  begins: {},
   controls: { inputs: { label: 'Number of ports' } },
   help: {
     text: 'The opposite of the value.',
