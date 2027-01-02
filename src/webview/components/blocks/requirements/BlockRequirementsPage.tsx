@@ -63,6 +63,9 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
     });
   };
 
+  // After a Git merge. The files say nothing of it, so it is not among what does not fit them.
+  const twice = useMemo(() => rows.filter((r) => r.owners.length > 1), [rows]);
+
   const blocks = (ids: readonly string[]) => (ids.length === 0 ? 'none' : (
     <>
       {ids.slice(0, NAMED).map((id, i) => <span key={id}>{i > 0 && ', '}<BlockLink id={id} name={names.get(id) ?? 'a block that is gone'} /></span>)}
@@ -76,6 +79,11 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
       {tabs}
 
       <Panel title="Blocks against the requirement files">
+        {twice.length > 0 && (
+          <p className="callout error" role="status">
+            {twice.length} {twice.length === 1 ? 'requirement has' : 'requirements have'} more than one owner: {twice.slice(0, NAMED).map((r) => r.id).join(', ')}{twice.length > NAMED && ` and ${twice.length - NAMED} more`}. Hand {twice.length === 1 ? 'it' : 'each'} over to the right one.
+          </p>
+        )}
         {!against.assessed ? <p className="callout warn" role="status">Not assessed: {against.missing}</p> : (
           <>
             {against.unsure && <p className="callout warn" role="status">Not sure: {against.unsure}</p>}

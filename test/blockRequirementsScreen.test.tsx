@@ -364,3 +364,23 @@ describe('what is typed for one project', () => {
     expect(main().queryByRole('textbox', { name: 'Requirement ID' })).toBeNull();
   });
 });
+
+describe('a requirement with two owners, after a Git merge', () => {
+  it('is said above the table, also when all else fits the files', () => {
+    const p = withBlocks();
+    const two: Project = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, lowLevel: [{ id: 'LLR-1' }] } : b)) };
+    open('#/requirements?tab=blocks', two);
+    const read = listed();
+    files({ ...read, list: { ...read.list!, requirements: read.list!.requirements.filter((r) => ['LLR-1', 'HLR-1'].includes(r.id)) } });
+    expect(main().getByText('1 requirement has more than one owner: LLR-1. Hand it over to the right one.')).toBeTruthy();
+    click('Change who has LLR-1', within(row('LLR-1')));
+    choose('New owner of LLR-1', BLOCK.monitor);
+    click('Hand it over');
+    expect(block(BLOCK.filter).lowLevel).toBeUndefined();
+    expect(block(BLOCK.monitor).lowLevel).toHaveLength(1);
+    expect(main().queryByText(/more than one owner/)).toBeNull();
+    undo();
+    expect(block(BLOCK.filter).lowLevel).toHaveLength(1);
+    expect(block(BLOCK.monitor).lowLevel).toHaveLength(1);
+  });
+});
