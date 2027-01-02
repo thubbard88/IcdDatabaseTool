@@ -339,7 +339,17 @@ describe('Try it', () => {
     expect(store.edits).toBe(0);
     // A change of the chart ends the run.
     act(() => { store.update((p) => { const r = setRate(p, ID, 50); return 'refused' in r ? p : r.project; }); });
-    expect(region('Try it').getByText('The chart changed, so the run starts again.')).toBeTruthy();
+    expect(region('Try it').getByText('The chart or its rate changed, so the run starts again.')).toBeTruthy();
+  });
+
+  it('starts again when an outer block gives it another step time', () => {
+    open();
+    fireEvent.click(region('Try it').getByRole('button', { name: 'Step' }));
+    const before = blockById(store.project, ID);
+    act(() => { store.update((p) => { const r = setRate(p, BLOCK.exec, 20); return 'refused' in r ? p : r.project; }); });
+    expect(blockById(store.project, ID)).toBe(before);
+    expect(region('Try it').getByText('The chart or its rate changed, so the run starts again.')).toBeTruthy();
+    expect(region('Try it').getByText('No step yet.')).toBeTruthy();
   });
 
   it('says why it cannot run', () => {

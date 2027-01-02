@@ -33,16 +33,16 @@ function shown(port: ChartPort, value: PortValue | undefined): string {
 }
 
 interface Row { step: number; inputs: PortValues; leaf: string; outputs: PortValues }
-interface Run { block: SoftwareBlock; types: Project['blockTypes']; typed: Record<string, string>; memory?: ChartMemory; rows: Row[]; why?: string; restarted?: boolean }
+interface Run { block: SoftwareBlock; dt: number | undefined; types: Project['blockTypes']; typed: Record<string, string>; memory?: ChartMemory; rows: Row[]; why?: string; restarted?: boolean }
 
 export function useTryIt(p: Project, block: SoftwareBlock): { panel: ReactNode; lit: ReadonlySet<string> } {
   const chart = useMemo(() => chartOf(p, block.id), [p.blocks, p.blockTypes, block.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const dt = stepTimeOf(p, block.id);
   const stops = useMemo(() => chartFaults(chart, dt).filter((f) => f.stops), [chart, dt]);
   const [kept, setRun] = useState<Run>();
-  // A run belongs to the chart as it was. After a change it starts again, with what was typed.
-  const same = kept && kept.block === block && kept.types === p.blockTypes;
-  const run: Run = same ? kept : { block, types: p.blockTypes, typed: kept?.typed ?? {}, rows: [], restarted: !!kept?.rows.length };
+  // A run belongs to the chart as it was, and to its step time, which an outer block can give (R22). After a change it starts again, with what was typed.
+  const same = kept && kept.block === block && kept.dt === dt && kept.types === p.blockTypes;
+  const run: Run = same ? kept : { block, dt, types: p.blockTypes, typed: kept?.typed ?? {}, rows: [], restarted: !!kept?.rows.length };
   const ins = chart.ports.filter((x) => x.direction === 'in' && kindOf(x)).sort((a, b) => (a.name < b.name ? -1 : 1));
   const outs = chart.ports.filter((x) => x.direction === 'out').sort((a, b) => (a.name < b.name ? -1 : 1));
   const name = (id: string) => chart.states.find((s) => s.id === id)?.name ?? '';
@@ -92,7 +92,7 @@ export function useTryIt(p: Project, block: SoftwareBlock): { panel: ReactNode; 
                   <button type="button" className="btn primary" onClick={step}>Step</button>
                   <button type="button" className="btn" disabled={!run.rows.length} onClick={() => setRun({ ...run, memory: undefined, rows: [], why: undefined, restarted: false })}>Start again</button>
                 </div>
-                {run.restarted && <p className="ct-note" role="status">The chart changed, so the run starts again.</p>}
+                {run.restarted && <p className="ct-note" role="status">The chart or its rate changed, so the run starts again.</p>}
                 {run.why && <p className="bk-why" role="alert">{run.why}</p>}
                 <p className="ct-note" role="status">{last ? `Step ${last.step}. Active: ${run.memory!.active.map(name).join(' › ')}.` : 'No step yet.'}</p>
                 {run.rows.length > 0 && (
