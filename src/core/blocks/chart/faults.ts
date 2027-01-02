@@ -1,17 +1,18 @@
-import { MAX_STEPS, stepsToReach } from '../steps';
-import { isTimed, parseCondition, parseValue, parts, RESERVED } from './condition';
-import { conditionProblems, valueProblems } from './conditionTypes';
-import { inOrder, staysIn, stateTree, type StateTree } from './tree';
+import { MAX_STEPS, stepsOf } from '../steps';
+import { isTimed, parts, readValue, RESERVED } from './condition';
+import { valueProblems } from './conditionTypes';
+import { parseCondition } from './parse';
+import { inOrder, isInner, staysIn, stateTree, type StateTree } from './tree';
 import type { Chart, ChartAction, ChartPort, ChartState } from './types';
 
 /** What is wrong with a chart. A pure function: it is not in Checks yet. */
 
-export type ChartFindingKind =
-  | 'no-state' | 'same-id' | 'same-name' | 'port-name' | 'parent' | 'no-default' | 'wrong-default' | 'transition-end'
-  | 'same-priority' | 'wrong-priority' | 'condition' | 'action' | 'never-assigned' | 'unreachable' | 'no-rate' | 'time-too-long';
+export type ChartFaultKind =
+  | 'no-state' | 'same-id' | 'same-name' | 'port-name' | 'outer' | 'no-default' | 'wrong-default' | 'transition-end'
+  | 'same-order' | 'wrong-order' | 'condition' | 'action' | 'never-assigned' | 'unreachable' | 'no-rate' | 'wrong-rate' | 'time-too-long';
 
-export interface ChartFinding {
-  kind: ChartFindingKind;
+export interface ChartFault {
+  kind: ChartFaultKind;
   /** The IDs of the states or transitions, or the names of the ports, that it is about. */
   about: string[];
   text: string;
@@ -25,21 +26,21 @@ const NAME = /^(?!__)[A-Za-z_]\w*$/;
 const repeated = (names: string[]) => [...new Set(names.filter((n, i) => names.indexOf(n) !== i))];
 
 /** @param dt The step time of the block in seconds, or nothing when the block has no rate. */
-export function chartFindings(given: Chart, dt: number | undefined): ChartFinding[] {
+export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] {
   const chart = inOrder(given);
-  const found: ChartFinding[] = [];
-  const add = (kind: ChartFindingKind, about: string[], text: string, stops = true) => { found.push({ kind, about, text, stops }); };
+  const found: ChartFault[] = [];
+  const add = (kind: ChartFaultKind, about: string[], text: string, stops = true) => { found.push({ kind, about, text, stops }); };
   const tree = stateTree(chart);
   const nameOf = (id: string) => `"${tree.byId.get(id)?.name ?? id}"`;
 
-  for (const id of repeated([...chart.states, ...chart.transitions].map((x) => x.id))) add('same-id', [id], `Two parts of the chart have the ID ${id}.`);
+  for (const id of repeated([...chart.states, ...chart.transitions, ...chart.states.flatMap((s) => [...(s.entry ?? []), ...(s.during ?? []), ...(s.exit ?? [])])].map((x) => x.id))) add('same-id', [id], `Two parts of the chart have the ID ${id}.`);
   ports(chart.ports, add);
-  const parentOf = (id: string) => tree.byId.get(id)?.parent;
+  const outerOf = (id: string) => tree.byId.get(id)?.outer;
   for (const s of chart.states) {
-    // The path of a state in a circle begins at a state that has a parent in the chart.
-    const above = parentOf(tree.path(s.id)[0]);
-    if (s.parent !== undefined && !tree.byId.has(s.parent)) add('parent', [s.id], `State ${nameOf(s.id)} is inside a state that is not in the chart.`);
-    else if (above !== undefined && tree.byId.has(above)) add('parent', [s.id], `State ${nameOf(s.id)} is inside itself.`);
+    // The path of a state in a circle begins at a state that is inside another one of the chart.
+    const above = outerOf(tree.path(s.id)[0]);
+    if (s.outer !== undefined && !tree.byId.has(s.outer)) add('outer', [s.id], `State ${nameOf(s.id)} is inside a state that is not in the chart.`);
+    else if (above !== undefined && tree.byId.has(above)) add('outer', [s.id], `State ${nameOf(s.id)} is inside itself.`);
   }
   for (const inside of [undefined, ...chart.states.map((s) => s.id)]) {
     const children = tree.children(inside);
@@ -56,22 +57,28 @@ export function chartFindings(given: Chart, dt: number | undefined): ChartFindin
     if (!children.some((s) => s.id === start)) add('wrong-default', about, `The default transition of ${id === undefined ? 'the top level' : `state ${nameOf(id)}`} does not lead to a state directly inside it.`);
   }
 
+  // The interpreter refuses such a step time for every chart (R22), so it is said once and not for each time.
+  const wrongRate = dt !== undefined && !(dt > 0 && Number.isFinite(dt));
+  if (wrongRate) add('wrong-rate', [], `The step time of the block is ${dt} s. It must be a number above 0. Give the block another rate.`);
+
   for (const t of chart.transitions) {
     const label = `The transition from ${nameOf(t.from)} to ${nameOf(t.to)}`;
     if (!tree.byId.has(t.from) || !tree.byId.has(t.to)) add('transition-end', [t.id], `${label} starts or ends at a state that is not in the chart.`);
-    if (!Number.isInteger(t.priority) || t.priority < 1) add('wrong-priority', [t.id], `${label} needs a whole number of 1 or more as its priority, not ${t.priority}.`);
-    const read = parseCondition(t.condition);
-    if ('problem' in read) { add('condition', [t.id], `${label} has a condition that cannot be read. ${read.problem.text}`); continue; }
-    for (const text of conditionProblems(read.value, chart.ports)) add('condition', [t.id], `${label} has a wrong condition. ${text}`);
-    if (!isTimed(read.value)) continue;
+    if (!Number.isInteger(t.order) || t.order < 1) add('wrong-order', [t.id], `${label} needs a whole number of 1 or more as its order, not ${t.order}.`);
+    const read = parseCondition(t.condition, chart.ports);
+    if ('problems' in read) { for (const text of read.problems) add('condition', [t.id], `${label} has a wrong condition. ${text}`); continue; }
+    if (!isTimed(read.value) || wrongRate) continue;
     if (dt === undefined) { add('no-rate', [t.id], `${label} waits for a time, but the block has no rate. Give the block a rate.`, false); continue; }
-    for (const c of parts(read.value)) if ((c.kind === 'duration' || c.kind === 'after') && stepsToReach(c.seconds, dt) > MAX_STEPS) add('time-too-long', [t.id], `${label} waits for ${c.seconds} s. That is more than ${MAX_STEPS} steps of ${dt} s.`);
+    for (const c of parts(read.value)) if ((c.kind === 'duration' || c.kind === 'after') && stepsOf(c.seconds, dt) > MAX_STEPS) add('time-too-long', [t.id], `${label} waits for ${c.seconds} s. That is more than ${MAX_STEPS} steps of ${dt} s.`);
   }
   for (const s of chart.states) {
-    const out = chart.transitions.filter((t) => t.from === s.id);
-    for (const p of new Set(out.map((t) => t.priority))) {
-      const same = out.filter((t) => t.priority === p);
-      if (same.length > 1) add('same-priority', same.map((t) => t.id), `${same.length} transitions out of state ${nameOf(s.id)} have the priority ${p}. Nothing says which one is first.`);
+    // Those that leave the state are always looked at before the inner ones, so a number counts only among its own sort (R7).
+    for (const inner of [false, true]) {
+      const sort = chart.transitions.filter((t) => t.from === s.id && isInner(tree, t) === inner);
+      for (const order of new Set(sort.map((t) => t.order))) {
+        const same = sort.filter((t) => t.order === order);
+        if (same.length > 1) add('same-order', same.map((t) => t.id), `${same.length} ${inner ? 'inner transitions of' : 'transitions that leave'} state ${nameOf(s.id)} have the order ${order}. Nothing says which one is first.`);
+      }
     }
   }
 
@@ -88,14 +95,14 @@ export function chartFindings(given: Chart, dt: number | undefined): ChartFindin
   for (const p of chart.ports) if (p.direction === 'out' && !set.has(p.name)) add('never-assigned', [p.name], `No state sets the out port "${p.name}". It keeps its first value for ever.`, false);
 
   // Without a clear tree and default transitions, nobody can say what is reached.
-  if (!found.some((f) => ['no-state', 'same-id', 'parent', 'no-default', 'wrong-default', 'transition-end'].includes(f.kind))) {
+  if (!found.some((f) => ['no-state', 'same-id', 'outer', 'no-default', 'wrong-default', 'transition-end'].includes(f.kind))) {
     const reached = reachable(chart, tree);
     for (const s of chart.states) if (!reached.has(s.id)) add('unreachable', [s.id], `No way leads to state ${nameOf(s.id)}.`, false);
   }
   return found;
 }
 
-function ports(all: ChartPort[], add: (kind: ChartFindingKind, about: string[], text: string) => void) {
+function ports(all: ChartPort[], add: (kind: ChartFaultKind, about: string[], text: string) => void) {
   for (const name of repeated(all.map((p) => p.name))) add('port-name', [name], `Two ports have the name "${name}".`);
   for (const { name } of all) {
     if (RESERVED.includes(name)) add('port-name', [name], `A port cannot have the name "${name}". It is a word of the conditions.`);
@@ -107,7 +114,7 @@ function actionProblems({ port, value }: ChartAction, all: ChartPort[]): string[
   const out = all.find((p) => p.name === port);
   if (!out) return [`The block has no port "${port}".`];
   if (out.direction === 'in') return [`"${port}" is an in port. A chart sets only out ports.`];
-  const read = parseValue(value);
+  const read = readValue(value);
   return 'problem' in read ? [read.problem.text] : valueProblems(read.value, out, all);
 }
 

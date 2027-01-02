@@ -11,17 +11,18 @@
       "type": "boolean"
     }
   ],
-  "start": "wait",
+  "start": "ICD-BLK-000001-S000001",
   "states": [
     {
-      "id": "wait",
+      "id": "ICD-BLK-000001-S000001",
       "name": "Wait"
     },
     {
-      "id": "ready",
+      "id": "ICD-BLK-000001-S000002",
       "name": "Ready",
       "entry": [
         {
+          "id": "ICD-BLK-000001-S000002-A000001",
           "port": "done",
           "value": "true"
         }
@@ -30,11 +31,11 @@
   ],
   "transitions": [
     {
-      "id": "go",
-      "from": "wait",
-      "to": "ready",
+      "id": "ICD-BLK-000001-T000001",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000002",
       "condition": "duration(a, sec) >= 2",
-      "priority": 1
+      "order": 1
     }
   ]
 }

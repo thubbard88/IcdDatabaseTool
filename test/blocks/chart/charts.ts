@@ -1,4 +1,4 @@
-import { step, type ChartMemory, type PortValues } from '../../../src/core/blocks/chart/step';
+import { startChart, stepChart, type ChartMemory, type PortValues } from '../../../src/core/blocks/chart/step';
 import type { Chart, ChartPort, ChartState } from '../../../src/core/blocks/chart/types';
 
 /** Short ways to write a chart in a test. */
@@ -10,27 +10,27 @@ export const ports = (text: string): ChartPort[] => text.split(' ').filter(Boole
 });
 
 type Said = Partial<Pick<ChartState, 'start'>> & { entry?: string; during?: string; exit?: string };
-const actions = (text?: string) => text?.split(' ').map((a) => { const [port, value] = a.split('='); return { port, value }; });
+const actions = (id: string, text?: string) => text?.split(' ').map((a, i) => { const [port, value] = a.split('='); return { id: `${id}-A${i + 1}`, port, value }; });
 
 /** States by their path: "A", "A/B". The last part is the ID and the name. */
 export const states = (all: Record<string, Said>): ChartState[] => Object.entries(all).map(([path, { start, entry, during, exit }]) => {
-  const [id, parent] = path.split('/').reverse();
-  return { id, name: id, parent, start, entry: actions(entry), during: actions(during), exit: actions(exit) };
+  const [id, outer] = path.split('/').reverse();
+  return { id, name: id, outer, start, entry: actions(`${id}-entry`, entry), during: actions(`${id}-during`, during), exit: actions(`${id}-exit`, exit) };
 });
 
 /** "A->B 1: condition". The ID is "A->B 1". */
 export const transitions = (...all: string[]) => all.map((text) => {
-  const [, id, from, to, priority, condition] = /^((\w+)->(\w+) (\d+)):\s*([\s\S]*)$/.exec(text)!;
-  return { id, from, to, priority: Number(priority), condition };
+  const [, id, from, to, order, condition] = /^((\w+)->(\w+) (\d+)):\s*([\s\S]*)$/.exec(text)!;
+  return { id, from, to, order: Number(order), condition };
 });
 
 export const chartOf = (portText: string, start: string | undefined, stateList: Record<string, Said>, ...list: string[]): Chart =>
   ({ ports: ports(portText), start, states: states(stateList), transitions: transitions(...list) });
 
-/** Runs a chart and gives the state after each step. */
+/** Runs a chart and gives what it remembers after each step. */
 export function run(chart: Chart, rows: PortValues[], dt = 1): ChartMemory[] {
-  let state: ChartMemory | undefined;
-  return rows.map((row) => (state = step(chart, state, row, dt).state));
+  let memory = startChart(chart);
+  return rows.map((row) => (memory = stepChart(chart, memory, row, dt).memory));
 }
 
 /** The active leaf after each step, as one text: "A A B". */

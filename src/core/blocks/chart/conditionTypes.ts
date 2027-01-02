@@ -26,8 +26,8 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
   const add = (at: Place, text: string) => { found.push(say(at, text)); };
   const byName = new Map(ports.map((p) => [p.name, p]));
 
-  /** An in port that a chart can read, or a sentence that says why not. */
-  const portOf = (c: Extract<Value, { kind: 'port' }>): ChartPort | undefined => {
+  /** An in port that a chart can read, or a sentence that says why not. An enumeration would begin here and in `compares`. */
+  const portOf = (c: Extract<Value, { kind: 'name' }>): ChartPort | undefined => {
     const port = byName.get(c.name);
     if (!port) add(c.at, `the block has no port "${c.name}".`);
     else if (port.direction === 'out') add(c.at, `"${c.name}" is an out port. A condition reads only in ports.`);
@@ -40,7 +40,7 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
     switch (c.kind) {
       case 'boolean': return;
       case 'number': add(c.at, `${c.value} is a number, but true or false is needed here.`); return;
-      case 'port': {
+      case 'name': {
         const port = portOf(c);
         if (port && isNumber(port.type)) add(c.at, `"${c.name}" is a number, but true or false is needed here. Compare it, as in ${c.name} > 0.`);
         return;
@@ -57,7 +57,7 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
   const compares = ({ left, right, at }: Extract<Condition, { kind: 'compare' }>, inDuration: boolean) => {
     const sides = [left, right].map((c) => {
       if (c.kind === 'number') return { number: c };
-      if (c.kind === 'port') {
+      if (c.kind === 'name') {
         const port = portOf(c);
         if (port && !isNumber(port.type)) add(c.at, `"${c.name}" is true or false, but a comparison needs two numbers. Write ${c.name} or !${c.name}.`);
         else if (port) return { port };

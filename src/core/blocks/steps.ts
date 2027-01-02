@@ -12,7 +12,7 @@
  * - A step time that is missing, 0, negative or not a finite number is refused with an error.
  */
 
-/** The longest time that a block may wait for, in steps. Above it the tolerance would be a large part of a step. The findings of a block refuse it. */
+/** The longest time that a block may wait for, in steps. Above it the tolerance would be a large part of a step. The faults of a block say so. */
 export const MAX_STEPS = 100_000_000;
 
 /** 2 / 0.01 may come out a little above or below 200. This much of a difference is an error of the division, not time. */
@@ -25,14 +25,14 @@ function ratioOf(seconds: number, dt: number | undefined): number {
 }
 
 /** The steps after the first one until n × dt >= seconds: 200 for 2 s at 0.01 s, 7 for 2 s at 0.3 s. */
-export function stepsToReach(seconds: number, dt: number | undefined): number {
+export function stepsOf(seconds: number, dt: number | undefined): number {
   const ratio = ratioOf(seconds, dt);
   // Infinity minus its own tolerance is NaN. The tolerance must not take a whole step away, so a short time takes 1 step.
   return ratio === Infinity ? ratio : Math.max(seconds > 0 ? 1 : 0, Math.ceil(ratio - tolerance(ratio)));
 }
 
 /** The steps after the first one until n × dt > seconds: 201 for 2 s at 0.01 s, 7 for 2 s at 0.3 s. */
-export function stepsToPass(seconds: number, dt: number | undefined): number {
+export function stepsPast(seconds: number, dt: number | undefined): number {
   const ratio = ratioOf(seconds, dt);
   return Math.floor(ratio + tolerance(ratio)) + 1;
 }

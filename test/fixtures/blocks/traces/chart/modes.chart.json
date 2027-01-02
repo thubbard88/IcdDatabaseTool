@@ -26,64 +26,71 @@
       "type": "boolean"
     }
   ],
-  "start": "off",
+  "start": "ICD-BLK-000001-S000001",
   "states": [
     {
-      "id": "off",
+      "id": "ICD-BLK-000001-S000001",
       "name": "Off",
       "entry": [
         {
+          "id": "ICD-BLK-000001-S000001-A000001",
           "port": "mode",
           "value": "0"
         },
         {
+          "id": "ICD-BLK-000001-S000001-A000002",
           "port": "lamp",
           "value": "false"
         }
       ]
     },
     {
-      "id": "on",
+      "id": "ICD-BLK-000001-S000002",
       "name": "On",
-      "start": "low",
+      "start": "ICD-BLK-000001-S000003",
       "entry": [
         {
+          "id": "ICD-BLK-000001-S000002-A000001",
           "port": "lamp",
           "value": "true"
         }
       ]
     },
     {
-      "id": "low",
+      "id": "ICD-BLK-000001-S000003",
       "name": "Low",
-      "parent": "on",
+      "outer": "ICD-BLK-000001-S000002",
       "entry": [
         {
+          "id": "ICD-BLK-000001-S000003-A000001",
           "port": "mode",
           "value": "1"
         }
       ]
     },
     {
-      "id": "high",
+      "id": "ICD-BLK-000001-S000004",
       "name": "High",
-      "parent": "on",
+      "outer": "ICD-BLK-000001-S000002",
       "entry": [
         {
+          "id": "ICD-BLK-000001-S000004-A000001",
           "port": "mode",
           "value": "2"
         }
       ]
     },
     {
-      "id": "fault",
+      "id": "ICD-BLK-000001-S000005",
       "name": "Fault",
       "entry": [
         {
+          "id": "ICD-BLK-000001-S000005-A000001",
           "port": "mode",
           "value": "3"
         },
         {
+          "id": "ICD-BLK-000001-S000005-A000002",
           "port": "lamp",
           "value": "false"
         }
@@ -92,46 +99,46 @@
   ],
   "transitions": [
     {
-      "id": "start",
-      "from": "off",
-      "to": "on",
+      "id": "ICD-BLK-000001-T000001",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000002",
       "condition": "run",
-      "priority": 1
+      "order": 1
     },
     {
-      "id": "fail",
-      "from": "on",
-      "to": "fault",
+      "id": "ICD-BLK-000001-T000002",
+      "from": "ICD-BLK-000001-S000002",
+      "to": "ICD-BLK-000001-S000005",
       "condition": "duration(bad, sec) >= 0.1",
-      "priority": 1
+      "order": 1
     },
     {
-      "id": "stop",
-      "from": "on",
-      "to": "off",
+      "id": "ICD-BLK-000001-T000003",
+      "from": "ICD-BLK-000001-S000002",
+      "to": "ICD-BLK-000001-S000001",
       "condition": "!run",
-      "priority": 2
+      "order": 2
     },
     {
-      "id": "up",
-      "from": "low",
-      "to": "high",
+      "id": "ICD-BLK-000001-T000004",
+      "from": "ICD-BLK-000001-S000003",
+      "to": "ICD-BLK-000001-S000004",
       "condition": "level > 5.5",
-      "priority": 1
+      "order": 1
     },
     {
-      "id": "down",
-      "from": "high",
-      "to": "low",
+      "id": "ICD-BLK-000001-T000005",
+      "from": "ICD-BLK-000001-S000004",
+      "to": "ICD-BLK-000001-S000003",
       "condition": "level <= 5.5 && after(0.25, sec)",
-      "priority": 1
+      "order": 1
     },
     {
-      "id": "clear",
-      "from": "fault",
-      "to": "off",
+      "id": "ICD-BLK-000001-T000006",
+      "from": "ICD-BLK-000001-S000005",
+      "to": "ICD-BLK-000001-S000001",
       "condition": "after(0.25, sec) && !run",
-      "priority": 1
+      "order": 1
     }
   ]
 }

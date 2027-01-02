@@ -13,7 +13,8 @@ export type TimeComparison = '<' | '<=' | '>' | '>=';
 export type Value =
   | { kind: 'number'; value: number; at: Place }
   | { kind: 'boolean'; value: boolean; at: Place }
-  | { kind: 'port'; name: string; at: Place };
+  /** A port. Only conditionTypes.ts says what a name stands for, so that it can also be a value of an enumeration later. */
+  | { kind: 'name'; name: string; at: Place };
 
 export type Condition =
   | Value
@@ -143,7 +144,7 @@ class Reader {
     if (token.kind !== 'name' || token.text === 'duration' || token.text === 'after') this.fail(expected);
     this.take();
     if (token.text === 'true' || token.text === 'false') return { kind: 'boolean', value: token.text === 'true', at: token.at };
-    return { kind: 'port', name: token.text, at: token.at };
+    return { kind: 'name', name: token.text, at: token.at };
   }
 
   private number(expected: string): number {
@@ -164,7 +165,8 @@ class Reader {
   /** A time above 0. At 0 a timed condition would be true or false for ever (R22). */
   private time(): number {
     const { token } = this;
-    if (token.kind !== 'number' || !(Number(token.text) > 0)) this.fail('a time above 0');
+    // Also above 0 as seconds: the smallest numbers become 0 when they are divided.
+    if (token.kind !== 'number' || !(Number(token.text) / UNITS.usec > 0)) this.fail('a time above 0');
     return this.number('a time above 0');
   }
 
@@ -203,7 +205,7 @@ function read<T>(text: string, work: (reader: Reader) => T): Read<T> {
 }
 
 /** Reads a condition. An empty text is always true (R9). */
-export function parseCondition(text: string): Read<Condition> {
+export function readCondition(text: string): Read<Condition> {
   if (text.trim() === '') return { value: { kind: 'boolean', value: true, at: { line: 1, column: 1 } } };
   return read(text, (r) => {
     const all = r.condition();
@@ -213,7 +215,7 @@ export function parseCondition(text: string): Read<Condition> {
 }
 
 /** Reads what an action gives to an out port: a number, true, false or the name of an in port. */
-export function parseValue(text: string): Read<Value> {
+export function readValue(text: string): Read<Value> {
   return read(text, (r) => {
     const value = r.simple('a number, true, false or an in port');
     r.end('the end');

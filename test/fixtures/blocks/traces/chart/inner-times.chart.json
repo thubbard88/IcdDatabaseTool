@@ -1,0 +1,103 @@
+{
+  "ports": [
+    {
+      "name": "n",
+      "direction": "in",
+      "type": "int32"
+    },
+    {
+      "name": "go",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "mode",
+      "direction": "out",
+      "type": "int32"
+    },
+    {
+      "name": "entered",
+      "direction": "out",
+      "type": "int32"
+    }
+  ],
+  "start": "ICD-BLK-000001-S000001",
+  "states": [
+    {
+      "id": "ICD-BLK-000001-S000001",
+      "name": "A",
+      "start": "ICD-BLK-000001-S000002"
+    },
+    {
+      "id": "ICD-BLK-000001-S000002",
+      "name": "B",
+      "outer": "ICD-BLK-000001-S000001",
+      "start": "ICD-BLK-000001-S000003",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000002-A000001",
+          "port": "entered",
+          "value": "n"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000003",
+      "name": "C",
+      "outer": "ICD-BLK-000001-S000002",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000003-A000001",
+          "port": "mode",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000004",
+      "name": "D",
+      "outer": "ICD-BLK-000001-S000002",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000004-A000001",
+          "port": "mode",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000005",
+      "name": "E",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000005-A000001",
+          "port": "mode",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "ICD-BLK-000001-T000001",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000004",
+      "condition": "duration(go, sec) >= 0.25",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000002",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000005",
+      "condition": "after(1, sec)",
+      "order": 2
+    },
+    {
+      "id": "ICD-BLK-000001-T000003",
+      "from": "ICD-BLK-000001-S000004",
+      "to": "ICD-BLK-000001-S000003",
+      "condition": "after(0.2, sec)",
+      "order": 1
+    }
+  ]
+}

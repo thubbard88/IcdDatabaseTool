@@ -2,8 +2,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { chartFindings } from '../../../src/core/blocks/chart/findings';
-import { step, type ChartMemory, type PortValues } from '../../../src/core/blocks/chart/step';
+import { chartFaults } from '../../../src/core/blocks/chart/faults';
+import { startChart, stepChart, type PortValues } from '../../../src/core/blocks/chart/step';
 import type { Chart } from '../../../src/core/blocks/chart/types';
 import { readTrace } from '../trace';
 
@@ -17,11 +17,11 @@ it.each(TRACES)('%s', (file) => {
   const trace = readTrace(readFileSync(join(FOLDER, file), 'utf8'));
   const ports = (direction: string) => chart.ports.filter((p) => p.direction === direction).map(({ name, type }) => ({ name, type }));
   expect([trace.in, trace.out]).toEqual([ports('in'), ports('out')]);
-  expect(chartFindings(chart, trace.dt)).toEqual([]);
-  let state: ChartMemory | undefined;
+  expect(chartFaults(chart, trace.dt)).toEqual([]);
+  let memory = startChart(chart);
   for (const row of trace.rows) {
-    const after = step(chart, state, row.inputs as PortValues, trace.dt);
-    state = after.state;
+    const after = stepChart(chart, memory, row.inputs as PortValues, trace.dt);
+    memory = after.memory;
     expect(after.outputs, `line ${row.line}`).toEqual(row.outputs);
   }
 });

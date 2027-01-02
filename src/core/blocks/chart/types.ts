@@ -17,6 +17,8 @@ export interface ChartPort {
 
 /** Sets one out port. A state sets a port at most once in each of its three lists, so the order of a list says nothing (R15). */
 export interface ChartAction {
+  /** Permanent. */
+  id: string;
   port: string;
   /** A number, true, false, or the name of an in port. */
   value: string;
@@ -27,7 +29,7 @@ export interface ChartState {
   id: string;
   name: string;
   /** The ID of the state that it is inside. Without it, the state is at the top level. */
-  parent?: string;
+  outer?: string;
   /** The default transition (the dot) inside this state: the ID of one of its substates. */
   start?: string;
   entry?: ChartAction[];
@@ -41,16 +43,17 @@ export interface ChartTransition {
   /** IDs of states. */
   from: string;
   to: string;
-  /** In the language of condition.ts. Empty is always true (R9). */
-  condition: string;
-  /** Among the transitions out of the same state: the lowest number is looked at first. */
-  priority: number;
+  /** In the language of condition.ts. Empty or absent is always true (R9). */
+  condition?: string;
+  /** The lowest number is looked at first. It counts among the transitions that leave one state, or among its inner ones (R5, R7). */
+  order: number;
 }
 
+/** As in docs/design/software-blocks.md, and with the ports of its block: nobody can step a chart without their types. */
 export interface Chart {
   ports: ChartPort[];
   states: ChartState[];
   transitions: ChartTransition[];
-  /** The default transition of the top level: the ID of a state without a parent. */
+  /** The default transition of the top level: the ID of a state that is not inside another. */
   start?: string;
 }

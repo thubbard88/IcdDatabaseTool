@@ -1,7 +1,7 @@
 import type { Condition } from '../../../src/core/blocks/chart/condition';
-import { parseCondition } from '../../../src/core/blocks/chart/condition';
+import { parseCondition } from '../../../src/core/blocks/chart/parse';
 import type { PortValues } from '../../../src/core/blocks/chart/step';
-import type { Chart } from '../../../src/core/blocks/chart/types';
+import type { Chart, ChartTransition } from '../../../src/core/blocks/chart/types';
 
 /**
  * A second interpreter, written by the reviewer from the rules of the design page and not from step.ts. It is slow on purpose:
@@ -10,16 +10,16 @@ import type { Chart } from '../../../src/core/blocks/chart/types';
  */
 export function secondRun(chart: Chart, rows: PortValues[], stepsOf: (seconds: number) => [number, number]) {
   const state = (id: string) => chart.states.find((s) => s.id === id)!;
-  const up = (id: string): string[] => { const { parent } = state(id); return parent === undefined ? [id] : [id, ...up(parent)]; };
+  const up = (id: string): string[] => { const { outer } = state(id); return outer === undefined ? [id] : [id, ...up(outer)]; };
   const port = (name: string) => chart.ports.find((p) => p.name === name)!;
   const entered = new Map<string, number>();
   const outputs: PortValues = {};
   for (const p of chart.ports) if (p.direction === 'out') outputs[p.name] = p.type === 'boolean' ? false : 0;
 
-  const number = (c: Condition, row: PortValues) => Math.fround(c.kind === 'port' ? row[c.name] as number : (c as { value: number }).value);
+  const number = (c: Condition, row: PortValues) => Math.fround(c.kind === 'name' ? row[c.name] as number : (c as { value: number }).value);
   /** Whether a condition is true at step k, for a state that was entered at step `from`. */
   const holds = (c: Condition, k: number, from: number): boolean => {
-    if (c.kind === 'port') return rows[k][c.name] as boolean;
+    if (c.kind === 'name') return rows[k][c.name] as boolean;
     if (c.kind === 'boolean') return c.value;
     if (c.kind === 'not') return !holds(c.of, k, from);
     if (c.kind === 'and' || c.kind === 'or') {
@@ -58,15 +58,21 @@ export function secondRun(chart: Chart, rows: PortValues[], stepsOf: (seconds: n
     };
     if (k === 0) goIn(chart.start!);
     else {
-      for (const id of up(leaf).reverse()) {
-        const out = chart.transitions.filter((t) => t.from === id).sort((a, b) => a.priority - b.priority);
-        const taken = out.find((t) => { const r = parseCondition(t.condition); return 'value' in r && holds(r.value, k, entered.get(id)!); });
-        if (!taken) { act(id, 'during'); continue; }
-        // What holds both ends stays. Of a state and one inside it, the outer one stays. To itself, it is left.
-        const stays = taken.to === id ? up(id).slice(1) : up(id).filter((s) => up(taken.to).includes(s));
+      // R5 as a plan of the whole step, written out before anything is done: for each active state from outside in, the
+      // transitions that leave it, its during actions, its inner transitions.
+      const inside = (t: ChartTransition) => t.to !== t.from && up(t.to).includes(t.from);
+      const ofState = (id: string, sort: boolean) => chart.transitions.filter((t) => t.from === id && inside(t) === sort).sort((a, b) => a.order - b.order);
+      const plan = up(leaf).reverse().flatMap((id): (string | ChartTransition)[] => [...ofState(id, false), id, ...ofState(id, true)]);
+      const isTrue = (t: ChartTransition) => { const r = parseCondition(t.condition, chart.ports); return 'value' in r && holds(r.value, k, entered.get(t.from)!); };
+      // R6: the plan ends at the first true transition.
+      const end = plan.findIndex((x) => typeof x !== 'string' && isTrue(x));
+      for (const x of end < 0 ? plan : plan.slice(0, end)) if (typeof x === 'string') act(x, 'during');
+      if (end >= 0) {
+        const { from, to } = plan[end] as ChartTransition;
+        // R12 to R14: what holds both ends stays. Of a state and one inside it, the outer one stays. To itself, it is left.
+        const stays = to === from ? up(from).slice(1) : up(from).filter((s) => up(to).includes(s));
         for (const s of up(leaf)) if (!stays.includes(s)) { act(s, 'exit'); entered.delete(s); }
-        goIn(taken.to);
-        break;
+        goIn(to);
       }
     }
     return { active: up(leaf).reverse(), outputs: { ...outputs } };

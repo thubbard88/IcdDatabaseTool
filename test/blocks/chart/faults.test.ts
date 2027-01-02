@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { chartFindings } from '../../../src/core/blocks/chart/findings';
+import { chartFaults } from '../../../src/core/blocks/chart/faults';
 import type { Chart } from '../../../src/core/blocks/chart/types';
 import { chartOf } from './charts';
 
 const good = () => chartOf('a:boolean >y:boolean', 'A', { A: { entry: 'y=true' }, B: { start: 'C' }, 'B/C': {}, 'B/D': {} }, 'A->B 1: a', 'C->D 1: after(1, sec)', 'D->A 1: !a');
-const found = (chart: Chart, dt: number | undefined = 1) => chartFindings(chart, dt).map((f) => `${f.kind} ${f.about.join(',')}${f.stops ? ' stops' : ''}: ${f.text}`);
+const found = (chart: Chart, dt: number | undefined = 1) => chartFaults(chart, dt).map((f) => `${f.kind} ${f.about.join(',')}${f.stops ? ' stops' : ''}: ${f.text}`);
 
-describe('the findings of a chart', () => {
+describe('the faults of a chart', () => {
   it('a good chart has none', () => { expect(found(good())).toEqual([]); });
 
   it('a state that no way leads to, and what only it leads to', () => {
@@ -28,20 +28,38 @@ describe('the findings of a chart', () => {
     expect(found(chartOf('', undefined, {}))).toEqual(['no-state  stops: The chart has no state.']);
   });
 
-  it('priorities', () => {
-    expect(found(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a', 'A->A 1: a', 'B->A 1: a'))).toEqual(['same-priority A->A 1,A->B 1 stops: 2 transitions out of state "A" have the priority 1. Nothing says which one is first.']);
-    expect(found(chartOf('a:boolean', 'A', { A: {} }, 'A->A 0: a'))).toEqual(['wrong-priority A->A 0 stops: The transition from "A" to "A" needs a whole number of 1 or more as its priority, not 0.']);
+  it('orders', () => {
+    expect(found(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a', 'A->A 1: a', 'B->A 1: a'))).toEqual(['same-order A->A 1,A->B 1 stops: 2 transitions that leave state "A" have the order 1. Nothing says which one is first.']);
+    expect(found(chartOf('a:boolean', 'A', { A: {} }, 'A->A 0: a'))).toEqual(['wrong-order A->A 0 stops: The transition from "A" to "A" needs a whole number of 1 or more as its order, not 0.']);
+  });
+
+  it('the order counts among the transitions that leave a state, and among its inner ones', () => {
+    const states = { A: { start: 'B' }, 'A/B': {}, 'A/C': {}, D: {} };
+    expect(found(chartOf('a:boolean', 'A', states, 'A->D 1: a', 'A->C 1: a'))).toEqual([]);
+    expect(found(chartOf('a:boolean', 'A', states, 'A->D 1: a', 'A->A 1: a', 'A->B 1: a', 'A->C 1: a'))).toEqual([
+      'same-order A->A 1,A->D 1 stops: 2 transitions that leave state "A" have the order 1. Nothing says which one is first.',
+      'same-order A->B 1,A->C 1 stops: 2 inner transitions of state "A" have the order 1. Nothing says which one is first.',
+    ]);
+  });
+
+  it('a step time that is not above 0 is said once, and is no error of the program', () => {
+    for (const dt of [0, -0.1, NaN, Infinity]) {
+      const text = [`wrong-rate  stops: The step time of the block is ${dt} s. It must be a number above 0. Give the block another rate.`];
+      expect(found(good(), dt)).toEqual(text);
+      // Also without a time: the interpreter stops with it too (R22).
+      expect(found(chartOf('', 'A', { A: {} }), dt)).toEqual(text);
+    }
   });
 
   it('conditions that cannot be read or do not fit the ports', () => {
     expect(found(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a &&', 'B->A 1: b'))).toEqual([
-      'condition A->B 1 stops: The transition from "A" to "B" has a condition that cannot be read. Line 1, column 5: expected a port, a number, true, false, "(" or "!", but found the end.',
+      'condition A->B 1 stops: The transition from "A" to "B" has a wrong condition. Line 1, column 5: expected a port, a number, true, false, "(" or "!", but found the end.',
       'condition B->A 1 stops: The transition from "B" to "A" has a wrong condition. Line 1, column 1: the block has no port "b".',
     ]);
   });
 
   it('a timed condition on a block without a rate, or with too long a time', () => {
-    expect(chartFindings(good(), undefined).map((f) => [f.kind, f.about, f.text])).toEqual([['no-rate', ['C->D 1'], 'The transition from "C" to "D" waits for a time, but the block has no rate. Give the block a rate.']]);
+    expect(chartFaults(good(), undefined).map((f) => [f.kind, f.about, f.text])).toEqual([['no-rate', ['C->D 1'], 'The transition from "C" to "D" waits for a time, but the block has no rate. Give the block a rate.']]);
     expect(found(good(), 1e-9)).toEqual(['time-too-long C->D 1 stops: The transition from "C" to "D" waits for 1 s. That is more than 100000000 steps of 1e-9 s.']);
   });
 
@@ -60,9 +78,10 @@ describe('the findings of a chart', () => {
     const c = good();
     expect(found({ ...c, states: c.states.map((s) => (s.id === 'D' ? { ...s, name: 'C' } : s)) })).toEqual(['same-name C,D: Two states at the same level have the name "C".']);
     expect(found({ ...c, states: [...c.states, c.states[0]] })[0]).toBe('same-id A stops: Two parts of the chart have the ID A.');
-    expect(found({ ...c, transitions: [...c.transitions, { id: 't', from: 'A', to: 'Z', condition: 'a', priority: 2 }] })).toEqual(['transition-end t stops: The transition from "A" to "Z" starts or ends at a state that is not in the chart.']);
-    expect(found({ ...c, states: [...c.states, { id: 'Z', name: 'Z', parent: 'none' }] })).toEqual(['parent Z stops: State "Z" is inside a state that is not in the chart.']);
-    expect(found({ ...c, states: [...c.states, { id: 'P', name: 'P', parent: 'Q', start: 'Q' }, { id: 'Q', name: 'Q', parent: 'P', start: 'P' }] })).toEqual(['P', 'Q'].map((s) => `parent ${s} stops: State "${s}" is inside itself.`));
+    expect(found({ ...c, states: c.states.map((s) => (s.id === 'B' ? { ...s, entry: [{ id: 'A-entry-A1', port: 'y', value: 'true' }] } : s)) })).toEqual(['same-id A-entry-A1 stops: Two parts of the chart have the ID A-entry-A1.']);
+    expect(found({ ...c, transitions: [...c.transitions, { id: 't', from: 'A', to: 'Z', condition: 'a', order: 2 }] })).toEqual(['transition-end t stops: The transition from "A" to "Z" starts or ends at a state that is not in the chart.']);
+    expect(found({ ...c, states: [...c.states, { id: 'Z', name: 'Z', outer: 'none' }] })).toEqual(['outer Z stops: State "Z" is inside a state that is not in the chart.']);
+    expect(found({ ...c, states: [...c.states, { id: 'P', name: 'P', outer: 'Q', start: 'Q' }, { id: 'Q', name: 'Q', outer: 'P', start: 'P' }] })).toEqual(['P', 'Q'].map((s) => `outer ${s} stops: State "${s}" is inside itself.`));
     expect(found(chartOf('after:boolean __x:boolean a:boolean a:boolean', 'A', { A: {} }))).toEqual([
       'port-name a stops: Two ports have the name "a".',
       'port-name __x stops: "__x" cannot be the name of a port. Use letters, digits and _, and begin with a letter.',

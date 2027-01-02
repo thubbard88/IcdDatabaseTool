@@ -3,8 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compare } from '../../../src/core/blocks/chart/compare';
-import { chartFindings } from '../../../src/core/blocks/chart/findings';
-import { step, type PortValues } from '../../../src/core/blocks/chart/step';
+import { chartFaults } from '../../../src/core/blocks/chart/faults';
+import { startChart, stepChart, type PortValues } from '../../../src/core/blocks/chart/step';
 import type { Chart } from '../../../src/core/blocks/chart/types';
 import { MAX_STEPS } from '../../../src/core/blocks/steps';
 import { readTrace } from '../trace';
@@ -40,10 +40,16 @@ describe('which state is active', () => {
 });
 
 describe('which transition is taken', () => {
-  it('R5: outer states are looked at before inner ones, and the lowest number first within a state', () => {
+  it('R5: from the outermost state in: what leaves it, its during actions, its inner transitions, then the state inside', () => {
     const inner = { A: { start: 'B' }, 'A/B': {}, 'A/C': {}, D: {}, E: {} };
     expect(leaves(chartOf('a:boolean', 'A', inner, 'B->C 1: a', 'A->D 9: a'), on({ a: '01' }))).toBe('B D');
     expect(leaves(chartOf('a:boolean', 'A', inner, 'A->D 10: a', 'A->E 2: a'), on({ a: '01' }))).toBe('B E');
+    // A lower number never puts an inner transition before one that leaves the state.
+    expect(leaves(chartOf('a:boolean b:boolean', 'A', inner, 'A->C 1: a', 'A->D 2: b'), on({ a: '0111', b: '0001' }))).toBe('B C C D');
+    // Among the inner ones the lowest number is first, and they come before the transitions of the state inside.
+    expect(leaves(chartOf('a:boolean', 'A', { ...inner, 'A/F': {} }, 'A->C 3: a', 'A->F 2: a', 'B->D 1: a'), on({ a: '01' }))).toBe('B F');
+    // A transition to the state itself leaves it, so it comes before an inner one.
+    expect(leaves(chartOf('a:boolean', 'A', inner, 'A->C 1: a', 'A->A 2: a'), on({ a: '01' }))).toBe('B B');
   });
 
   it('R6: the first true transition is taken, and only one in a step', () => {
@@ -51,10 +57,15 @@ describe('which transition is taken', () => {
     expect(leaves(chartOf('a:boolean b:boolean', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: a', 'A->C 2: b'), on({ a: '00', b: '01' }))).toBe('A C');
     // The outer state goes to C. C was just entered, so its own transition waits for the next step.
     expect(leaves(chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': {}, 'A/C': {} }, 'A->C 1: a', 'C->B 1: true'), on({ a: '0100' }))).toBe('B C B B');
+    // The same with an inner transition that stays true: C is entered again at every step, and its own transition is never looked at.
+    expect(leaves(chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': {}, 'A/C': {}, D: {} }, 'A->C 1: a', 'C->D 1: true'), on({ a: '01110' }))).toBe('B C C C D');
   });
 
-  it('R7: two transitions of one state with the same priority stop the chart', () => {
-    expect(() => run(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a', 'A->A 1: a'), on({ a: '0' }))).toThrow('have the priority 1');
+  it('R7: two transitions of one state and one sort with the same order stop the chart', () => {
+    expect(() => run(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a', 'A->A 1: a'), on({ a: '0' }))).toThrow('2 transitions that leave state "A" have the order 1.');
+    const inner = { A: { start: 'B' }, 'A/B': {}, 'A/C': {}, D: {} };
+    expect(() => run(chartOf('a:boolean', 'A', inner, 'A->B 1: a', 'A->C 1: a'), on({ a: '0' }))).toThrow('2 inner transitions of state "A" have the order 1.');
+    expect(leaves(chartOf('a:boolean', 'A', inner, 'A->C 1: a', 'A->D 1: !a'), on({ a: '010' }))).toBe('B C D');
   });
 
   it('R8: a transition from an outer state leaves from any substate', () => {
@@ -63,16 +74,24 @@ describe('which transition is taken', () => {
     expect(leaves(chart, on({ a: '001', b: '010' }))).toBe('B C D');
   });
 
-  it('R9: an empty condition is always true', () => {
-    expect(leaves(chartOf('', 'A', { A: {}, B: {} }, 'A->B 1: '), none(2))).toBe('A B');
+  it('R9: an empty or absent condition is always true', () => {
+    const chart = chartOf('', 'A', { A: {}, B: {} }, 'A->B 1: ');
+    expect(leaves(chart, none(2))).toBe('A B');
+    expect(leaves({ ...chart, transitions: chart.transitions.map(({ condition: _, ...rest }) => rest) }, none(2))).toBe('A B');
   });
 });
 
 describe('actions, and what is left and entered', () => {
-  it('R10: in a step with a transition, only the states outside its source run their during actions', () => {
+  it('R10: a state runs its during actions when no transition that leaves it is taken, and before its inner ones', () => {
     const chart = chartOf('x:int32 go:boolean >a:int32 >b:int32 >c:int32', 'A', { A: { start: 'B', during: 'a=x' }, 'A/B': { during: 'b=x' }, 'A/C': { during: 'c=x' } }, 'B->C 1: go');
     const rows = [{ x: 1, go: f }, { x: 2, go: f }, { x: 3, go: t }, { x: 4, go: f }];
     expect(run(chart, rows).map(({ outputs: { a, b, c } }) => [a, b, c])).toEqual([[0, 0, 0], [2, 2, 0], [3, 2, 0], [4, 2, 4]]);
+    // The source of an inner transition runs them too. The state that is left and the one that is entered do not.
+    const inner = { ...chart, transitions: chartOf('', 'A', {}, 'A->C 1: go').transitions };
+    expect(run(inner, rows).map(({ outputs: { a, b, c } }) => [a, b, c])).toEqual([[0, 0, 0], [2, 2, 0], [3, 2, 0], [4, 2, 4]]);
+    // One that leaves it: no during action of A.
+    const out = chartOf('x:int32 go:boolean >a:int32', 'A', { A: { during: 'a=x' }, B: {} }, 'A->B 1: go');
+    expect(run(out, rows).map((s) => s.outputs.a)).toEqual([0, 2, 2, 2]);
   });
 
   it('R11: the order is during outside, exit from inside out, entry from outside in', () => {
@@ -87,6 +106,9 @@ describe('actions, and what is left and entered', () => {
     expect(last({ 'A.exit': 'y=3', 'C.entry': 'y=4' })).toBe(4);
     expect(last({ 'C.entry': 'y=4', 'D.entry': 'y=5' })).toBe(5);
     expect(last({ 'D.entry': 'y=5', 'E.entry': 'y=6' })).toBe(6);
+    // With an inner transition, the during actions of its source come before the exit actions inside it.
+    const inner = chartOf('go:boolean >y:int32', 'A', { A: { start: 'B', during: 'y=1' }, 'A/B': { exit: 'y=2' }, 'A/C': {} }, 'A->C 1: go');
+    expect(run(inner, on({ go: '01' }))[1].outputs.y).toBe(2);
   });
 
   it('R12: a state that holds both the source and the target is not left', () => {
@@ -106,9 +128,12 @@ describe('actions, and what is left and entered', () => {
   it('R14: a transition between a state and a state inside it does not leave the outer one', () => {
     const list = { A: { start: 'B', entry: 'n=1', exit: 'n=2', during: 'n=3' }, 'A/B': {}, 'A/C': { entry: 'm=1', exit: 'm=2' } };
     const inwards = run(chartOf('a:boolean >n:int32 >m:int32', 'A', list, 'A->C 1: a'), on({ a: '011' }));
-    expect(inwards[1]).toMatchObject({ active: ['A', 'C'], since: { A: 1, C: 0 }, outputs: { n: 1, m: 1 } });
+    expect(inwards[1]).toMatchObject({ active: ['A', 'C'], since: { A: 1, C: 0 }, outputs: { n: 3, m: 1 } });
     // Again, although C is active already.
-    expect(inwards[2]).toMatchObject({ active: ['A', 'C'], since: { A: 2, C: 0 }, outputs: { n: 1, m: 1 } });
+    expect(inwards[2]).toMatchObject({ active: ['A', 'C'], since: { A: 2, C: 0 }, outputs: { n: 3, m: 1 } });
+    // To a state deeper inside: what lies between is left and entered again too.
+    const deep = run(chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': { start: 'C' }, 'B/C': {}, 'B/D': {} }, 'A->D 1: a'), on({ a: '001' }));
+    expect(deep[2]).toMatchObject({ active: ['A', 'B', 'D'], since: { A: 2, B: 0, D: 0 } });
     const outwards = run(chartOf('a:boolean b:boolean >n:int32 >m:int32', 'A', list, 'B->C 1: b', 'C->A 1: a'), on({ a: '001', b: '010' }));
     expect(outwards[2]).toMatchObject({ active: ['A', 'B'], since: { A: 2, B: 0 }, outputs: { n: 3, m: 2 } });
   });
@@ -156,9 +181,9 @@ describe('time', () => {
     expect(at('(b || duration(a, sec) >= 3) && !b', '01111', 1, '01110')).toBe(5);
     const outer = chartOf('a:boolean b:boolean', 'A', { A: { start: 'X' }, 'A/X': {}, 'A/Y': {}, B: {} }, 'X->Y 1: b', 'Y->X 1: b', 'A->B 1: duration(a, sec) >= 4');
     expect(leaves(outer, on({ a: '011111', b: '011100' }))).toBe('X Y X Y Y B');
-    // Transition 1 goes back into A and is looked at first. The duration of transition 2 goes on: A is not left.
+    // The inner transition is taken at steps 2 to 4. The duration goes on, because A is not left, and ends the stay in A at step 5.
     const before = chartOf('a:boolean b:boolean', 'A', { A: { start: 'X' }, 'A/X': {}, B: {} }, 'A->X 1: b', 'A->B 2: duration(a, sec) >= 3');
-    expect(leaves(before, on({ a: '01111', b: '01110' }))).toBe('X X X X B');
+    expect(leaves(before, on({ a: '01111', b: '01111' }))).toBe('X X X X B');
   });
 
   it('R20: several durations in one condition count each for itself', () => {
@@ -183,18 +208,18 @@ describe('time', () => {
     expect(['a, usec) >= 1e-9', 'a, usec) > 1e-9'].map((c) => at(`duration(${c}`, '000111'))).toEqual([5, 5]);
     expect(at('after(1e-9, usec)', '000')).toBe(2);
     const long = { active: ['A'], since: { A: MAX_STEPS + 2 }, held: { 'A->B 1': [MAX_STEPS + 2] }, outputs: {} };
-    expect(step(timed('duration(a, sec) < 2 && b'), long, { a: t, b: f }, 1).state).toEqual(long);
+    expect(stepChart(timed('duration(a, sec) < 2 && b'), long, { a: t, b: f }, 1).memory).toEqual(long);
     // The longest time is still reached: "more than" is one step after "at least".
     const almost = { ...long, held: { 'A->B 1': [MAX_STEPS] } };
-    for (const [c, leaf] of [['>=', 'B'], ['>', 'A']]) expect(step(timed(`duration(a, sec) ${c} ${MAX_STEPS}`), almost, { a: t, b: f }, 1).state.active).toEqual([leaf]);
-    expect(step(timed(`duration(a, sec) > ${MAX_STEPS}`), { ...long, held: { 'A->B 1': [MAX_STEPS + 1] } }, { a: t, b: f }, 1).state.active).toEqual(['B']);
+    for (const [c, leaf] of [['>=', 'B'], ['>', 'A']]) expect(stepChart(timed(`duration(a, sec) ${c} ${MAX_STEPS}`), almost, { a: t, b: f }, 1).memory.active).toEqual([leaf]);
+    expect(stepChart(timed(`duration(a, sec) > ${MAX_STEPS}`), { ...long, held: { 'A->B 1': [MAX_STEPS + 1] } }, { a: t, b: f }, 1).memory.active).toEqual(['B']);
   });
 
   it('R22: a time that makes no sense is refused', () => {
-    for (const c of ['after(0, sec)', 'duration(a) > 0', 'duration(a) == 2', 'duration(a) != 2', 'duration(after(1, sec)) > 2', 'duration(duration(a) > 1) > 2', 'after(-1, sec)']) expect(() => run(timed(c), on({ a: '0', b: '0' })), c).toThrow(/cannot run/);
+    for (const c of ['after(0, sec)', 'duration(a) > 0', 'duration(a) == 2', 'duration(a) != 2', 'duration(after(1, sec)) > 2', 'duration(duration(a) > 1) > 2', 'after(-1, sec)', 'after(1e-320, usec)', 'duration(a, usec) < 1e-320']) expect(() => run(timed(c), on({ a: '0', b: '0' })), c).toThrow(/cannot run/);
     // Said at the first step, and not when the condition is looked at.
     expect(() => run(timed('b && after(100000001, sec)'), on({ a: '0', b: '0' }))).toThrow(/more than 100000000 steps/);
-    for (const dt of [0, -1, NaN, undefined]) expect(() => step(timed('a'), undefined, { a: f, b: f }, dt as number)).toThrow(/step time/);
+    for (const dt of [0, -1, NaN, undefined]) expect(() => stepChart(timed('a'), startChart(timed('a')), { a: f, b: f }, dt as number)).toThrow(/step time/);
   });
 });
 
@@ -264,7 +289,7 @@ describe('values', () => {
 });
 
 describe('two people change one chart', () => {
-  it('R29: the order of the lists says nothing: shuffled, the traces and the findings are the same', () => {
+  it('R29: the order of the lists says nothing: shuffled, the traces and the faults are the same', () => {
     const folder = join(import.meta.dirname, '../../fixtures/blocks/traces/chart');
     const files = readdirSync(folder).filter((x) => x.endsWith('.trace'));
     expect(files.length).toBeGreaterThan(0);
@@ -278,9 +303,9 @@ describe('two people change one chart', () => {
     // One chart with very many faults, two of them with the same ID or name.
     const wrong = chartOf('a:boolean a:int8 after:boolean >y:int8 >z:int8', undefined, { A: { entry: 'y=1 y=2 q=3' }, 'A/B': {}, 'A/C': {}, D: { start: 'A' }, 'N/E': {} }, 'A->B 1: a', 'A->C 1: b', 'A->D 1: a &&', 'D->X 0: after(1, sec)');
     wrong.states.push({ id: 'A', name: 'again' }, { id: 'F', name: 'D' });
-    const findings = chartFindings(wrong, undefined);
-    expect(findings.length).toBeGreaterThan(12);
-    for (let seed = 1; seed <= 50; seed++) expect(chartFindings(shuffled(wrong, seed), undefined), `seed ${seed}`).toEqual(findings);
+    const faults = chartFaults(wrong, undefined);
+    expect(faults.length).toBeGreaterThan(12);
+    for (let seed = 1; seed <= 50; seed++) expect(chartFaults(shuffled(wrong, seed), undefined), `seed ${seed}`).toEqual(faults);
   });
 });
 

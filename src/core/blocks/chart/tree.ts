@@ -17,7 +17,7 @@ export function inOrder(chart: Chart): Chart {
   };
 }
 
-/** The states of a chart as a tree. Safe for a chart with a wrong or circular parent: findings.ts tells of those. */
+/** The states of a chart as a tree. Safe for a chart with a wrong or circular outer state: faults.ts tells of those. */
 export interface StateTree {
   byId: ReadonlyMap<string, ChartState>;
   /** From the top level to the state itself, as IDs. */
@@ -34,20 +34,23 @@ export function stateTree(chart: Chart): StateTree {
   const inside = new Map<string | undefined, ChartState[]>();
   for (const s of chart.states) {
     const path: string[] = [];
-    for (let at: ChartState | undefined = s; at && !path.includes(at.id); at = at.parent === undefined ? undefined : byId.get(at.parent)) path.unshift(at.id);
+    for (let at: ChartState | undefined = s; at && !path.includes(at.id); at = at.outer === undefined ? undefined : byId.get(at.outer)) path.unshift(at.id);
     paths.set(s.id, path);
-    inside.set(s.parent, [...(inside.get(s.parent) ?? []), s]);
+    inside.set(s.outer, [...(inside.get(s.outer) ?? []), s]);
   }
   const path = (id: string) => paths.get(id) ?? [];
   return { byId, path, holds: (outer, inner) => outer !== inner && path(inner).includes(outer), children: (id) => inside.get(id) ?? [] };
 }
+
+/** Whether a transition leads from a state into itself. It is then looked at after those that leave the state (R5). */
+export const isInner = (tree: StateTree, t: { from: string; to: string }) => tree.holds(t.from, t.to);
 
 /**
  * The innermost state that a transition does not leave, or undefined for the chart itself (R12 to R14).
  * This is the one place that decides what a transition leaves and enters.
  */
 export function staysIn(tree: StateTree, from: string, to: string): string | undefined {
-  if (from === to) return tree.byId.get(from)?.parent;
+  if (from === to) return tree.byId.get(from)?.outer;
   const there = tree.path(to);
   return tree.path(from).filter((id) => there.includes(id)).at(-1);
 }

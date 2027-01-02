@@ -13,6 +13,9 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 | Active | The chart is in this state now |
 | Default transition | The dot: which state is first, at the top level and inside each state that has substates |
 | Source, target | The states where a transition starts and ends |
+| Inner transition | A transition from a state to a state inside it, at any depth. It does not leave its source |
+| A transition that leaves its source | Every other one. Also the one from a state to itself, and the one from a substate to its outer state |
+| Order | The number of a transition. The lowest is looked at first, among those of one state and one of the two sorts above |
 | Step | One run of the block. The step time `dt` is the time between two runs |
 
 ## 2. The rules
@@ -26,19 +29,25 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 
 ### Which transition is taken
 
-- **R5** Each later step looks at the active states from the outermost to the leaf. Within one state, the transition with the lowest priority number is looked at first.
-- **R6** The first transition whose condition is true is taken. A step takes at most one transition. Transitions out of a state that was just entered are looked at in the next step.
-- **R7** Two transitions out of the same state must not have the same priority. The chart does not run with it. Nothing breaks the tie in silence.
+- **R5** Each later step first counts the times (R19). Then it goes through the active states, from the outermost to the leaf. For each of them, in this order:
+  1. The transitions that **leave** the state, the lowest order first. If one is true it is taken, and the step ends with it.
+  2. The during actions of the state.
+  3. The **inner** transitions of the state, the lowest order first. If one is true it is taken, and the step ends with it.
+  4. The active state directly inside, from 1. At the leaf the step ends.
+
+  So an inner transition never hides one that leaves the state, whatever their orders are.
+- **R6** A step takes at most one transition, of one sort or the other. After it nothing more is looked at: not the states inside the source, and not the states that were just entered. Their turn is the next step. So as long as the condition of an inner transition is true, the transitions of the states inside are not looked at.
+- **R7** Two transitions of one state and of one sort must not have the same order. The chart does not run with it. Nothing breaks the tie in silence. An inner transition and one that leaves the state can have the same order, because R5 says which is first.
 - **R8** A transition out of an outer state is taken from whichever of its substates is active.
-- **R9** A transition with an empty condition is always true.
+- **R9** A transition with an empty condition, or without one, is always true.
 
 ### Actions, and what is left and entered
 
-- **R10** An active state runs its during actions when its transitions were looked at and none was taken. So when a transition is taken, the states outside its source have run their during actions in this step. The source and the states inside it have not. States that are entered do not run them in this step.
-- **R11** The order in a step is: during actions of the states outside the source, exit actions from inside out, entry actions from outside in, then the default transitions of the target (R3).
+- **R10** An active state runs its during actions when none of the transitions that leave it is taken (R5). So when a transition is taken, the states outside its source have run their during actions in this step. The source has run them only when the transition is an inner one. The states inside the source have not, and states that are entered do not run them in this step.
+- **R11** The order of the actions in a step is: during actions from outside in (R10), exit actions from inside out, entry actions from outside in, then the default transitions of the target (R3).
 - **R12** A transition leaves every active state up to the innermost state that holds both the source and the target. That one is not left: no exit, no entry, and its times go on.
 - **R13** A transition from a state to itself leaves the state and enters it again. Exit and entry actions run, its times start again, and its substates start at the default transition.
-- **R14** A transition between a state and a state inside it, in either direction, does not leave the outer one. From the outer state to its substate, the active substates are left and the target is entered, also when it was active already. From a substate to its outer state, the outer state starts again at its default transition.
+- **R14** A transition between a state and a state inside it, in either direction, does not leave the outer one. Its exit and entry actions do not run, and its times go on. An inner transition leaves all active states inside the source and enters the target. This holds also when the target is active already, or is inside a substate that is active: they are left and entered again, with exit and entry actions, and their times start again. With a condition that stays true, this happens at every step. From a substate to its outer state, the outer state starts again at its default transition.
 - **R15** An action sets an out port to a number, to true or false, or to the value that an in port has at this step. One list (entry, during or exit of one state) sets a port at most once. When several states set the same port in one step, the last one in the order of R11 wins.
 - **R16** An out port that no action sets in a step keeps its value. Before it is set for the first time it is 0 or false.
 
@@ -49,7 +58,7 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 - **R19** At the start of each step, every `duration` of every active state is counted, before any transition is looked at. For a state that is entered, this happens when it is entered. It is counted also when `&&` or `||` does not need it, and when a transition before it is taken.
 - **R20** Each `duration` in a condition has a count of its own.
 - **R21** Times are counted in whole steps. A time T is reached k steps after the first one (R17, R18), where k is the smallest number with k × dt ≥ T. So it is rounded up, and it is always at least one step. Section 3 has the exact steps. A count stops above 100,000,000 steps and never runs over.
-- **R22** A time is a number above 0 and no more than 100,000,000 steps. A time of 0 and a negative time are refused when the condition is read. A duration is compared with `>`, `>=`, `<` or `<=` and a number, never with `==` or `!=`. A time cannot stand inside a duration. `dt` is the same at every step. With a `dt` that is missing, 0, negative or not finite, the interpreter stops with an error, also for a chart without times.
+- **R22** A time is a number above 0 and no more than 100,000,000 steps. A time of 0, a negative time, and one so small that it is 0 in seconds are refused when the condition is read. A duration is compared with `>`, `>=`, `<` or `<=` and a number, never with `==` or `!=`. A time cannot stand inside a duration. `dt` is the same at every step. With a `dt` that is missing, 0, negative or not finite, the interpreter stops with an error, also for a chart without times. `chartFaults` says a wrong step time in a sentence and does not throw.
 
 ### Values
 
@@ -62,11 +71,11 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 
 ### Two people change one chart
 
-- **R29** The place in a list never has a meaning. States and transitions have permanent IDs, the order of transitions is their priority number, and the default transition is a reference to a state. With its lists in another order, a chart gives the same steps and the same findings. If two people add a transition with the same priority, or set the same port in the same list, the joined chart does not run until a person has decided.
+- **R29** The place in a list never has a meaning. States and transitions have permanent IDs, the order of transitions is a number, and the default transition is a reference to a state. With its lists in another order, a chart gives the same steps and the same faults. If two people add a transition of one state and one sort with the same order, or set the same port in the same list, the joined chart does not run until a person has decided.
 
 ## 3. The exact step of a time
 
-k = ceil(T / dt − tolerance), and at least 1 for a time above 0, in `src/core/blocks/steps.ts`, with a tolerance of 1e-9 × max(1, T / dt). The tolerance takes away the error of the division, so that 2 s at 0.01 s is 200 steps and not 201. Logic blocks (#448) use the same formula.
+`stepsOf` gives k = ceil(T / dt − tolerance), and at least 1 for a time above 0, in `src/core/blocks/steps.ts`, with a tolerance of 1e-9 × max(1, T / dt). The tolerance takes away the error of the division, so that 2 s at 0.01 s is 200 steps and not 201. `stepsPast` gives the steps until more than T has passed. Logic blocks (#448) use the same functions.
 
 k counts the steps **after** the first one. So 2 s at 0.01 s is reached 200 steps after the first true step, which is the 201st true step. To count the first true step as a whole step time would be one step too early: between 200 steps lie only 199 step times.
 
@@ -121,7 +130,7 @@ So `!(x > 5)` is **true** when x is NaN, and can lead to a transition. The langu
 | x has been NaN for half a second | `duration(x != x, sec) >= 0.5` |
 | x is a number, and not above 5 | `x == x && !(x > 5)` |
 
-A transition `x != x` to a state of its own, with priority 1, catches NaN before the other transitions out of the same state. Those of an outer state come first (R5). For the generated code (#446): a compiler option such as `-ffast-math` lets the compiler take `x != x` away. The code must not be built with it.
+A transition `x != x` to a state of its own, with order 1, catches NaN before the other transitions that leave the same state. Those of an outer state come first, also its inner ones (R5). For the generated code (#446): a compiler option such as `-ffast-math` lets the compiler take `x != x` away. The code must not be built with it.
 
 ## 6. Stateflow
 
@@ -134,7 +143,19 @@ What the documentation says:
 - The associated state is "the state in which the action appears or from which the transition path originates." [1]
 - "The operator evaluates condition at each time step." [3] This is R19.
 - With a fixed step of 0.1 s, a transition after 5.33 milliseconds "occurs at t = 0.1 seconds" [1]. So it rounds up too.
-- "A state performs during actions when the chart wakes up, the state is active, and there are no valid outer transitions." [4] This is R10. The example there runs the during action of the outer state before it looks at the transitions of the substate.
+- "A state performs during actions when the chart wakes up, the state is active, and there are no valid outer transitions." [4] This is R10. "A Stateflow chart marks inner transitions for evaluation after a state performs `during` actions." [4] The example there runs the during action of the outer state before it looks at the transitions of the substate.
+
+- The order for one active state is R5: 1. "The set of outer flow charts execute. If this action causes a state transition, execution stops." 2. "During actions and valid on-event actions are performed." 3. "The set of inner flow charts execute. If this action does not cause a state transition, the active children execute, starting at step 1." [12] So a step takes one transition at most, and after an inner one the states inside are not looked at (R6).
+- Inner are all transitions "that originate on a state and reside entirely within that state". Outer ones "reside at least partially outside that state". [13]
+- "Because it is an inner transition, the chart does not execute the exit and entry actions for state A." "For a state with a valid inner transition, an active substate can be exited and reentered immediately." [14] The example there runs the during actions of A, then the exit and the entry actions of the substate that was active already, and then the chart sleeps. This is R14.
+- When a transition is taken, "the states that are the immediate substates of the parent of the transition path exit". [13] We read the parent of an inner transition as its source. So a substate between the source and a deeper target is left and entered again too (R14).
+
+Where the documentation is silent, and what we chose:
+
+- **One numbering or two.** It says that the transitions of one source are numbered in the order in which they are drawn [9]. It does not say whether inner and outer ones share the numbers. Here each sort has its own (R7). The steps are the same either way, because the outer ones always come first.
+- **A transition to an own substate that is drawn from the outer edge.** By [13] it is an outer one when a part of it lies outside the state. No page says what it then leaves. Here the drawing says nothing: each transition from a state to a state inside it is an inner one.
+- **A target deeper inside, in a substate that is active.** No example shows it. We follow the sentence on the immediate substates above. The page on leaving a state only says that a state is left that "is not a superstate of the destination state" [8], which can be read the other way.
+- **Times.** No page says what `after` and `duration` on an inner transition count after it was taken. As its source stays active, here they go on (R14, R18).
 
 Where our meaning differs, or where the documentation leaves it open:
 
@@ -144,15 +165,15 @@ Where our meaning differs, or where the documentation leaves it open:
 | 2. Out ports that are not set | Keep their value (R16) | The chart parameter "Initialize outputs every time chart wakes up" decides: on, the out ports go back to their first value at every step. Off, they keep their value, as here. The documentation gives two answers about the default: on in the chart parameters [5], off in the programming interface [10] and for state transition tables [11] |
 | 3. Default transition is missing | The chart does not run (R4) | With a single substate, the page on entering a state reads as if that one is entered [6]. Otherwise an error while it runs, if that check is on [7] |
 | 4. Default transition with a condition or through a junction | Not possible (R4) | Possible [7] |
-| 5. Transition from a state to its own substate | One kind. It does not leave the outer state, and has its place among the other priorities. The during actions of the outer state do not run in that step (R10, R14) | An inner transition does not leave the state, and is looked at after the outer ones and after the during actions [4]. Ours is this transition in what is left and entered, but not in when it is looked at: here it can come before an outer one, and the during actions of the outer state are left out. For one drawn from the outer edge, we did not find a clear sentence. The page on leaving a state only says that exit actions run for a state that "is not a superstate of" the target [8]. See the open question in section 7 |
+| 5. Transition from a state to its own substate | Always an inner transition (R5, R14) | An inner transition when it lies inside the state. Drawn from the outer edge, we did not find a clear sentence: see above |
 | 6. Transition from a substate to its outer state | The outer state is not left (R14) | The same when it ends at the inner edge [9]. At the outer edge we did not find a clear sentence |
 | 7. A condition reads an out port or local data | Not possible (R27) | Possible. But the condition of `duration` "does not support expressions that depend on local or output data" [3] |
-| 8. Same priority | The chart does not run (R7) | Cannot happen: the editor numbers them again [9] |
+| 8. Same order | The chart does not run (R7) | Cannot happen: the editor numbers them again [9] |
 | 9. Comparison of a duration | Only with `>`, `>=`, `<`, `<=` and a number above 0 (R22) | `duration` is a number, and can also be stored in an action [1] |
 | 10. `duration` and `after` in state actions, and units in quotation marks | Not possible | Possible [1] |
 | 11. Very long times | Refused above 100,000,000 steps (R22) | May be wrong when a state is active for more than 2147418 of the smallest unit in use [1] |
 
-Lines 1, 5 and 6 come from reading the documentation. They were not tried in Simulink. Before anybody promises the same steps as Stateflow, run `test/fixtures/blocks/traces/chart` there.
+Lines 1, 5 and 6 and the choices above come from reading the documentation. They were not tried in Simulink. Before anybody promises the same steps as Stateflow, run `test/fixtures/blocks/traces/chart` there.
 
 Sources, all by The MathWorks:
 
@@ -167,20 +188,22 @@ Sources, all by The MathWorks:
 9. [Evaluate Transitions](https://www.mathworks.com/help/stateflow/ug/evaluate-transitions.html)
 10. [Stateflow.Chart](https://www.mathworks.com/help/stateflow/api/stateflow.chart.html)
 11. [State Transition Table](https://www.mathworks.com/help/stateflow/ref/statetransitiontable.html)
+12. [Stateflow Semantics](https://www.mathworks.com/help/stateflow/ug/what-do-semantics-mean-for-stateflow-charts.html), "Execute an Active State"
+13. [Group and Execute Transitions](https://www.mathworks.com/help/stateflow/ug/process-for-grouping-and-executing-transitions.html)
+14. [Process Events in States Containing Inner Transitions](https://www.mathworks.com/help/stateflow/ug/inner-transition-examples.html)
 
-## 7. Open questions, and take care
+## 7. Decided, and take care
 
-- **Open, for the owner: a transition from a state to its own substate (R5, R10, R14).** Advice: as an inner transition of Stateflow. Then it is looked at after every transition that leaves the state, and after the during actions of the state. Now it has its place among the other priorities, so with a lower number it hides a transition that leaves the state.
-- **Open, for the owner: out ports that no action sets (R16).** Advice: keep the value, as now. Stateflow can do both.
-
-- `after(2, sec)` on a transition from an outer state to its own substate stays true after 2 s, because the outer state is not left (R14). The substate is then left and entered again at every step.
+- Decided by the owner: state machines as in Stateflow. So a transition from a state to its own substate is an inner transition (R5, R14).
+- Out ports that no action sets keep their value (R16). Stateflow can do both.
+- `after(2, sec)` on an inner transition stays true after 2 s, because its source is not left (R14). The target is then left and entered again at every step, and the transitions of the states inside are never looked at. Most often a transition between the substates is meant.
 - A chain of three always-true transitions takes three steps (R6).
 
 ## 8. What a chart finds wrong with itself
 
-`chartFindings` in `src/core/blocks/chart/findings.ts`. With a finding marked **stops**, the meaning is not clear and the interpreter refuses to run.
+`chartFaults` in `src/core/blocks/chart/faults.ts`. With a fault marked **stops**, the meaning is not clear and the interpreter refuses to run.
 
-- **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same priority twice, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a time of too many steps.
+- **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same order twice in one sort of one state, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a time of too many steps; a step time that is 0, negative or not finite.
 - Others: a state that no way leads to; an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
 
 "No way leads to" looks only at the transitions, not at whether a condition can ever be true.
@@ -189,6 +212,22 @@ Sources, all by The MathWorks:
 
 Parallel states, history junctions, connective junctions, events, graphical functions, actions on transitions, arithmetic in conditions, lists and structs as ports of a chart, `before`, `every`, `at`, `count`, `temporalCount`, `elapsed` and `tick`.
 
-## 10. Traces
+## 10. The join with `software-blocks.md`
 
-`test/fixtures/blocks/traces/chart` has each chart as `<chart>.chart.json`, and for it files `<chart>.<case>.trace` with the values at each step and what has to come out. They were worked out by hand from the rules. `test/blocks/trace.ts` reads them. The tests of the generated code (#446) use the same files.
+Names and shapes are those of that page: `start`, `outer`, `order`, an ID for each action, `parseCondition`, `startChart`, `stepChart`, `chartFaults`, `stepsOf`, `stepsPast`. What does not fit yet:
+
+| There | Here, and why |
+|---|---|
+| `ports` are in the block, not in `Chart` | `Chart` has them too. `startChart(chart)` and `stepChart(chart, …)` need the types of the ports: for the first value, for float32, and to refuse a wrong value |
+| `chartFaults(block)` | `chartFaults(chart, dt)`. The step time follows from the rate of an outer block, so the block alone does not say it. Each answer has a kind, IDs, a sentence, and whether it stops the chart |
+| `bool`, `float`, `double`; the unit inside the type; ports with ID and place | `boolean`, `float32`, `float64`, as `src/core/units.ts` has them; the unit beside the type; ports with a name only |
+| `stepsOf` gives 0 for a time below a billionth of a step | 1. Else a duration would be over while its condition is false |
+| `order` counts "among those that leave one state", and two with one order are an error | It counts in two sorts (R7). When a person moves the end of a transition, its sort can change, and then its order can be there twice |
+| A block without times needs no rate | `stepChart` always needs a `dt` (R22). For a chart without times any number above 0 gives the same steps |
+| Values are text, so that 64-bit values stay exact | A whole number beyond 2^53 is refused (R28) |
+
+**Enumerations** come later: a condition then compares an enum port with the name of a value. There is room for it. The parser reads a bare name only as a name, and `conditionTypes.ts` alone says that it is a port. To be decided then: what a name means that is both a port and a value.
+
+## 11. Traces
+
+`test/fixtures/blocks/traces/chart` has each chart as `<chart>.chart.json`, and for it files `<chart>.<case>.trace` with the values at each step and what has to come out. They were worked out by hand from the rules. `inner` and `inner-times` are about inner transitions. `test/blocks/trace.ts` reads them. The tests of the generated code (#446) use the same files.

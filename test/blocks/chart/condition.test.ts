@@ -1,14 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { parseCondition, parseValue, parts, type Condition } from '../../../src/core/blocks/chart/condition';
+import { readCondition, readValue, parts, type Condition } from '../../../src/core/blocks/chart/condition';
 import { conditionProblems, valueProblems } from '../../../src/core/blocks/chart/conditionTypes';
+import { parseCondition } from '../../../src/core/blocks/chart/parse';
 import { ports, random } from './charts';
 
 /** A condition with every parenthesis written out. */
 function full(c: Condition): string {
   switch (c.kind) {
     case 'number': case 'boolean': return String(c.value);
-    case 'port': return c.name;
+    case 'name': return c.name;
     case 'not': return `!${full(c.of)}`;
     case 'and': return `(${full(c.left)} && ${full(c.right)})`;
     case 'or': return `(${full(c.left)} || ${full(c.right)})`;
@@ -17,7 +18,7 @@ function full(c: Condition): string {
     case 'after': return `after ${c.seconds} s`;
   }
 }
-const read = (text: string) => { const r = parseCondition(text); return 'problem' in r ? r.problem.text : full(r.value); };
+const read = (text: string) => { const r = readCondition(text); return 'problem' in r ? r.problem.text : full(r.value); };
 
 describe('reading a condition', () => {
   it.each([
@@ -29,8 +30,8 @@ describe('reading a condition', () => {
   ])('%s', (text, all) => { expect(read(text)).toBe(all); });
 
   it('knows where each part begins', () => {
-    const r = parseCondition('a &&\n  speed > 3\r\n || b');
-    expect('value' in r && parts(r.value).map((c) => [c.kind, c.at.line, c.at.column])).toEqual([['or', 3, 2], ['and', 1, 3], ['port', 1, 1], ['compare', 2, 9], ['port', 2, 3], ['number', 2, 11], ['port', 3, 5]]);
+    const r = readCondition('a &&\n  speed > 3\r\n || b');
+    expect('value' in r && parts(r.value).map((c) => [c.kind, c.at.line, c.at.column])).toEqual([['or', 3, 2], ['and', 1, 3], ['name', 1, 1], ['compare', 2, 9], ['name', 2, 3], ['number', 2, 11], ['name', 3, 5]]);
   });
 
   it.each([
@@ -63,6 +64,7 @@ describe('reading a condition', () => {
     ['after(2, tick)', 'Line 1, column 10: expected the unit sec, msec or usec, but found "tick".'],
     ['after(2, toString)', 'Line 1, column 10: expected the unit sec, msec or usec, but found "toString".'],
     ['after(-2, sec)', 'Line 1, column 7: expected a time above 0, but found "-".'],
+    ['after(1e-320, usec)', 'Line 1, column 7: expected a time above 0, but found "1e-320".'],
     ['after(2, sec', 'Line 1, column 13: expected ")", but found the end.'],
   ])('%s is refused with line, column and what was expected', (text, why) => { expect(read(text)).toBe(why); });
 
@@ -71,7 +73,7 @@ describe('reading a condition', () => {
     expect(read('!'.repeat(100_000))).toMatch(/expected no more than 100/);
     for (const sign of ['&&', '||']) {
       expect(read(`a${`${sign}a`.repeat(100_000)}`)).toMatch(/^Line 1, column 3002: expected no more than 1000 "&&" and "\|\|"/);
-      const long = parseCondition(`a${`${sign}a`.repeat(1000)}`);
+      const long = readCondition(`a${`${sign}a`.repeat(1000)}`);
       expect('value' in long && parts(long.value).length).toBe(2001);
     }
     expect(read(`${'('.repeat(90)}a${')'.repeat(90)}`)).toBe('a');
@@ -82,7 +84,7 @@ describe('reading a condition', () => {
     const { below, of } = random(445);
     for (let i = 0; i < 20_000; i++) {
       const text = Array.from({ length: 1 + below(9) }, () => of(words)).join(below(2) ? ' ' : '');
-      const r = parseCondition(text);
+      const r = readCondition(text);
       if ('value' in r) continue;
       const line = text.split('\n')[r.problem.line - 1];
       if (line === undefined || r.problem.column < 1 || r.problem.column > line.length + 1 || !r.problem.expected) throw new Error(`${JSON.stringify(text)}: ${r.problem.text}`);
@@ -90,9 +92,16 @@ describe('reading a condition', () => {
   });
 });
 
+it('parseCondition reads and checks at once', () => {
+  expect(parseCondition('a', ports('a:boolean'))).toMatchObject({ value: { kind: 'name', name: 'a' } });
+  expect(parseCondition(undefined, [])).toMatchObject({ value: { kind: 'boolean', value: true } });
+  expect(parseCondition('a &&', ports('a:boolean'))).toMatchObject({ problems: [expect.stringMatching(/^Line 1, column 5: expected a port/)] });
+  expect(parseCondition('b || c', [])).toEqual({ problems: ['Line 1, column 1: the block has no port "b".', 'Line 1, column 6: the block has no port "c".'] });
+});
+
 describe('the types in a condition', () => {
   const block = ports('a:boolean x:float32[deg] y:float32[deg] r:float32[rad] n:int32 u:uint8 w:float64 v:status >o:boolean');
-  const problems = (text: string) => { const r = parseCondition(text); if ('problem' in r) throw new Error(r.problem.text); return conditionProblems(r.value, block); };
+  const problems = (text: string) => { const r = readCondition(text); if ('problem' in r) throw new Error(r.problem.text); return conditionProblems(r.value, block); };
 
   it.each(['a', '!a || x > 3.5', 'x < y', 'duration(x > 3 && a, sec) > 2', 'u == 255', 'n >= -7', 'after(1, sec) && a', ''])('"%s" is right', (text) => { expect(problems(text)).toEqual([]); });
 
@@ -116,7 +125,7 @@ describe('the types in a condition', () => {
   ])('%s', (text, why) => { expect(problems(text)).toEqual([why].flat()); });
 
   it('the value of an action has the type and the unit of the out port', () => {
-    const say = (value: string, out: string) => { const r = parseValue(value); return 'problem' in r ? [r.problem.text] : valueProblems(r.value, ports(`>${out}`)[0], block); };
+    const say = (value: string, out: string) => { const r = readValue(value); return 'problem' in r ? [r.problem.text] : valueProblems(r.value, ports(`>${out}`)[0], block); };
     for (const [value, out] of [['true', 'z:boolean'], ['a', 'z:boolean'], ['-3', 'z:int8'], ['x', 'z:float32[deg]'], ['2.5', 'z:float64[V]']]) expect(say(value, out)).toEqual([]);
     expect(say('1', 'z:boolean')).toEqual(['"z" is boolean. It can only be true or false, not 1.']);
     expect(say('true', 'z:int8')).toEqual(['"z" is int8 and cannot be true.']);
