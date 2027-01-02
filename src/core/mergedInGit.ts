@@ -131,6 +131,8 @@ export function withPaths(merged: Project, was: Project, mine: Project, theirs: 
 
 export interface Question { id: string; path: string[]; where: string; base: string; mine: string; theirs: string }
 const oneLine = (v: unknown) => showValue(v).replace(/\s+/g, ' ');
+/** What belongs to the whole project, and has no record to be named by. */
+const WHOLE: Record<string, string> = { nextRelease: 'Label of the next release', commitDraft: 'Draft of the commit message', approvals: 'Approvals that a release needs', missingApprovals: 'Release without all approvals', releasePolicy: 'Release policy', approvalRecords: 'Approvals given', dispositions: 'Accepted warnings' };
 /** A question in words: what it is about by block, port and signal, and the value of each version. */
 export function questionOf(c: Conflict, base: Project, ours: Project, theirs: Project): Question {
   const s: ShownConflict = withWords(base, c, [ours, theirs]);
@@ -140,7 +142,7 @@ export function questionOf(c: Conflict, base: Project, ours: Project, theirs: Pr
     if (answer) return answer;
     return s.said.map((x) => say(oneLine(x[of])) || (c[of] === undefined ? 'removed' : 'none')).join('; ');
   };
-  const rows = s.said.map((x) => say(x.path.join(' › ')));
+  const rows = s.said.map((x) => say([WHOLE[x.path[0]] ?? x.path[0], ...x.path.slice(1)].join(' › ')));
   // One name that each gave another reads as two rows, and is one value.
   const one = rows.length > 1 && !c.also && !s.answers && [c.base, c.local, c.disk].every((x) => typeof x !== 'object');
   if (one) { const [b, m, t] = [c.base, c.local, c.disk].map((x) => say(oneLine(x)) || 'none'); return { id: conflictId(c), path: c.path, where: rows[0], base: b, mine: m, theirs: t }; }

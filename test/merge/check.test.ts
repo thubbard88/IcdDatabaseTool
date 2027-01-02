@@ -201,6 +201,12 @@ describe('a merge of data with commits', () => {
     expect(await merge(c.icd, '--check')).toMatchObject({ differs: [], neither: [] });
   });
 
+  it('names what belongs to the whole project in words', async () => {
+    const c = await clone(fresh());
+    await c.branches((p) => ({ ...p, nextRelease: '8.8', missingApprovals: 'block' }), (p) => ({ ...p, nextRelease: '9.9' }));
+    expect((await merge(c.icd)).questions).toMatchObject([{ where: 'Label of the next release', mine: '9.9', theirs: '8.8' }]);
+  });
+
   it('says by whom and when each record was changed, as the two versions have it', async () => {
     const c = await clone(fresh());
     await c.branches(text(1, 'description', 'Ann'), text(1, 'name', 'By Ben'));
