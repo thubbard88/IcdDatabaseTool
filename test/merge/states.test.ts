@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -161,6 +162,7 @@ describe('what it does not do is said, and nothing is written', () => {
   it.each<[string, RegExp, (c: Clone) => void]>([
     ['rebase', /in the middle of a git rebase/, (c) => tried(() => c.git('rebase', '-q', 'ann'))],
     ['rebase with the old way', /in the middle of a git rebase/, (c) => tried(() => c.git('rebase', '-q', '--apply', 'ann'))],
+    ['am', /in the middle of a git am.*"git am --abort"/, (c) => { const mail = c.git('format-patch', '-1', '--stdout', 'ann'); const at = trace(c.top, 'mail'); writeFileSync(at, mail); tried(() => c.git('am', '-q', '-3', at)); }],
     ['cherry-pick', /in the middle of a git cherry-pick/, (c) => tried(() => c.git('cherry-pick', 'ann'))],
     ['revert', /in the middle of a git revert/, (c) => { c.git('checkout', '-q', 'ann'); c.git('commit', '-qm', 'x', '--allow-empty'); tried(() => c.git('revert', '--no-edit', 'main')); }],
     ['stash pop', /but not in a git merge/, (c) => { c.git('checkout', '-q', 'ann'); c.git('reset', '-q', 'HEAD~1'); c.git('add', '-A'); c.git('stash', '-q'); c.git('checkout', '-q', 'main'); tried(() => c.git('stash', 'pop')); }],
@@ -280,4 +282,34 @@ it('does not follow the surroundings of a hook to another clone', async () => {
   vi.stubEnv('GIT_DIR', join(other.top, '.git'));
   vi.stubEnv('GIT_INDEX_FILE', join(other.top, '.git', 'index'));
   expect(await merge(c.icd)).toMatchObject({ code: 0 });
+});
+
+it('says how to take the result into the merge, or to end it, for this folder alone', async () => {
+  const c = await clone(base, "Ann's icd; $(touch ran)");
+  const code = join(c.top, 'code.c');
+  writeFileSync(code, 'one\n'); c.git('add', '-A'); c.git('commit', '-qm', 'code');
+  c.git('checkout', '-qb', 'ann');
+  writeFileSync(code, 'ann\n');
+  await c.edit('Ann', (p) => words(told(p)));
+  c.git('checkout', '-q', 'main');
+  writeFileSync(code, 'ben\n');
+  await c.edit('Ben', renamed);
+  tried(() => c.git('merge', '-q', 'ann'));
+  expect(c.git('status', '--short', '--', 'code.c')).toMatch(/^UU/);
+  const r = await inWords(c.icd);
+  expect(r.code, r.stdout + r.stderr).toBe(0);
+  expect(r.stdout).toContain('Git has also stopped at code.c. Settle that first.');
+  const line = /take it into the merge with: (.*)/.exec(r.stdout)![1];
+  if (process.platform !== 'win32') {
+    execFileSync('/bin/sh', ['-c', line], { cwd: c.top });
+    expect(existsSync(join(c.top, 'ran'))).toBe(false);
+    expect(c.git('status', '--short', '--', 'code.c')).toMatch(/^UU/);
+    expect(c.git('ls-files', '-u', '--', c.icd)).toBe('');
+  }
+  // A file that Git had settled, and that says something else now: then Git does not end the merge.
+  writeFileSync(join(c.icd, 'signals.json'), readFileSync(join(c.icd, 'signals.json'), 'utf8').replace('"description": "', '"description": "Edited '));
+  expect((await inWords(c.icd)).stderr).toMatch(/signals\.json.*not as Git left.*take it into the merge with: git -C .* add -A \.\nIf not, begin again\..*new files too/s);
+  expect(() => c.git('merge', '--abort')).toThrow();
+  c.git('-C', c.icd, 'add', '-A', '.'); c.git('merge', '--abort');
+  expect(c.git('status', '--short')).toBe('');
 });

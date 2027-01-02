@@ -93,7 +93,16 @@ Two fields of one port, or two ports side by side, need no answer. Where both br
 
 The commits that both branches made in the workbench stay as they were made, next to each other, as after a merge that Git did alone. A save on a shared folder would put yours after theirs. Here others may have them already.
 
-To begin again, end the merge with `git merge --abort`. The sections below say how to settle the files by hand. That is needed after `git rebase`, `git cherry-pick` or `git stash pop`, which the command does not finish.
+To begin again before anything was written, end the merge with `git merge --abort`. After the command has written, or you have edited files, Git can refuse that, as its own list of the files is older than what is there. Then bring that list up to date first. This takes the whole folder back, new files in it too, so put what you need of it somewhere else before:
+
+```sh
+git add -A icd
+git merge --abort
+```
+
+Where both branches made a release, the later one is the current one.
+
+The sections below say how to settle the files by hand. That is needed after `git rebase`, `git cherry-pick` or `git stash pop`, which the command does not finish.
 
 **Look at a merge that did not stop, too.** One branch removes a block and makes one like it, and the other branch changes the old one. Git takes the new file for the old one under another name, puts the change into the new block, and says nothing. The same happens with LRUs, messages and receivers, which have a file each. Two things help:
 

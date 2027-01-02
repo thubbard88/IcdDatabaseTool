@@ -82,6 +82,14 @@ export class Git {
     return out.toString('utf8').split('\n').filter(Boolean);
   }
 
+  /** The files at which Git has stopped and nobody has settled, in all of the clone, each by its path from the top. */
+  async unsettled(): Promise<string[]> {
+    const up = await this.say('rev-parse', '--show-cdup');
+    const { code, out, err } = await this.ask([...(up ? ['-C', up] : []), 'ls-files', '-u', '-z']);
+    if (code !== 0) throw new GitError(`Git could not list the files it has stopped at: ${err}`);
+    return [...new Set(out.toString('utf8').split('\0').filter(Boolean).map((line) => line.slice(line.indexOf('\t') + 1)))];
+  }
+
   /** All files below a tree. */
   async files(tree: string): Promise<TreeFile[]> {
     const { code, out, err } = await this.ask(['ls-tree', '-r', '-z', '--full-tree', tree]);

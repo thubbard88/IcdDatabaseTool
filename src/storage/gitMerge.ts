@@ -52,10 +52,10 @@ async function assertWhole({ git }: Place): Promise<void> {
 }
 
 const STEPS: [file: string, what: string][] = [
-  ['rebase-merge', 'git rebase'], ['rebase-apply', 'git rebase or git am'],
+  ['rebase-merge', 'git rebase'], ['rebase-apply/applying', 'git am'], ['rebase-apply', 'git rebase'],
 ];
 const HEADS: [name: string, what: string][] = [['CHERRY_PICK_HEAD', 'git cherry-pick'], ['REVERT_HEAD', 'git revert']];
-const NOT_A_MERGE = (what: string) => `Git is in the middle of a ${what}, and not of a merge. There the two sides are not the versions of two people, so this command does not finish it. Settle it by hand, or end it with "${what.split(' or ')[0]} --abort" and use git merge.`;
+const NOT_A_MERGE = (what: string) => `Git is in the middle of a ${what}, and not of a merge. There the two sides are not the versions of two people, so this command does not finish it. Settle it by hand, or end it with "${what} --abort" and use git merge.`;
 
 /** What Git is stopped at: the two commits, and the tree that Git made of them, lines between markers included. Git gives that tree the name AUTO_MERGE. */
 export async function stopped(at: Place): Promise<{ ours: string; theirs: string; left: string }> {
@@ -89,6 +89,12 @@ export async function filesIn({ git, prefix }: Place, tree: string): Promise<Fil
   const stored = Object.entries(files).find(([, text]) => text.startsWith('version https://git-lfs.github.com/'));
   if (stored) throw new GitError(`${stored[0]} is kept by Git LFS, outside of the clone. This command reads only what is in the clone.`);
   return files[PROJECT_FILE] === undefined ? undefined : files;
+}
+
+/** What else Git has stopped at, beside the workbench's own files of this folder. */
+export async function othersStopped({ git, prefix }: Place): Promise<string[]> {
+  const within = prefix ? `${prefix}/` : '';
+  return (await git.unsettled()).filter((name) => !(name.startsWith(within) && isOwn(name.slice(within.length))));
 }
 
 /** Reads one version as any folder is read, whatever its format. */

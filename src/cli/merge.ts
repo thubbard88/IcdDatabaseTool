@@ -2,7 +2,7 @@ import { conflictId } from '../core/diff';
 import { heldAgainst, inGit, keyFor, questionOf, type Choice, type Question } from '../core/mergedInGit';
 import { plural } from '../core/routing';
 import { GitError } from '../storage/git';
-import { changedSince, conversionFor, filesFor, filesIn, ontoFolder, placeOf, stopped, versionsOf, type Versions } from '../storage/gitMerge';
+import { changedSince, conversionFor, filesFor, filesIn, ontoFolder, othersStopped, placeOf, stopped, versionsOf, type Versions } from '../storage/gitMerge';
 import { JsonRepository } from '../storage/jsonRepository';
 import { readFiles, sameFiles } from '../storage/jsonFiles';
 import { readProject } from '../storage/checked';
@@ -44,6 +44,10 @@ const lines = (q: Question, n: string, chosen?: string) => [`${n} ${q.where}`, `
 const notesOf = (v: Versions) => [...new Set([v.base, v.ours, v.theirs].flatMap((x) => x.notes))];
 const WHICH = 'mine is the version that is checked out (HEAD), theirs the branch that is merged into it.';
 
+/** A folder as it is typed in a command, so that nothing in its name is taken for a command. */
+const typed = (folder: string): string => (/^[\w./:\\][\w./:\\-]*$/.test(folder) && !(process.platform !== 'win32' && folder.includes('\\')) ? folder : process.platform === 'win32' ? `"${folder}"` : `'${folder.replaceAll("'", "'\\''")}'`);
+const some = (names: string[]) => `${names.slice(0, 6).map((x) => x.replace(/\p{Cc}/gu, '?')).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}`;
+
 export const finishMerge = (folder: string, choose: string[], accept: string[]): Promise<Result> => said(folder, async () => {
   const given = choices(choose);
   const at = await placeOf(folder);
@@ -79,10 +83,13 @@ export const finishMerge = (folder: string, choose: string[], accept: string[]):
   const disk = await repository.files();
   const { changed, ignored } = await changedSince(at, disk, before ?? {});
   const target = open ? undefined : ontoFolder(filesFor(v, made), disk, ignored);
-  const next = (what: string) => [what, 'Look at it, then run "git add -A" for this folder, settle what else Git has stopped at, and commit. This command does not do that.'];
+  const add = `git -C ${typed(folder)} add -A .`;
+  const others = target ? await othersStopped(at) : [];
+  const next = (what: string) => [what, ...(others.length ? [`Git has also stopped at ${some(others)}. Settle that first.`] : []), `Look at it, and take it into the merge with: ${add}`, 'Then commit with git. This command does neither.'];
   if (target && sameFiles(disk, target)) return done([], next('The folder holds the result already, so nothing was written.'));
   if (changed.length) {
-    throw new GitError(`${changed.slice(0, 6).join(', ')}${changed.length > 6 ? ` and ${changed.length - 6} more` : ''} ${changed.length === 1 ? 'is' : 'are'} not as Git left ${changed.length === 1 ? 'it' : 'them'}, so there are edits that are in neither version. Nothing was written. If this merge is settled already, by hand or by this command, go on with git add. If not, keep what you need of them, and begin again with "git merge --abort" and git merge.`);
+    const [is, it] = changed.length === 1 ? ['is', 'it'] : ['are', 'them'];
+    throw new GitError(`${some(changed)} ${is} not as Git left ${it}, so there are edits that are in neither version. Nothing was written. If this merge is settled already, by hand or by this command, take it into the merge with: ${add}\nIf not, begin again. First put what you need of this folder somewhere else, new files too, as ending the merge takes them away. Then run "${add}" and "git merge --abort", and merge again. Without the first of the two, Git can refuse to end the merge.`);
   }
   if (!target) {
     return {

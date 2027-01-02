@@ -164,6 +164,7 @@ For a data folder in which `git merge` has stopped. It reads your version, their
 - **Questions** are numbered. Answer each with `--choose`. The numbers stay the same while the merge does, and every run needs all answers.
 - **What does not fit**, such as two blocks with one name, has a key and no two sides to choose from. So has a folder that the merge would bring to a newer format than both versions have. `--accept <key>` stores it as it is. The key is made of the text, so it stands for what you read.
 - **While anything is open, nothing is written**, and the exit code is 20, also with `--fail-on none`.
+- Where both branches made a release, the later one is the current one, and nothing is asked.
 - It writes the files as one step, like a save. When it is cut off, the folder is as Git left it, or the next opening in the workbench or the next run completes it.
 
 It needs Git 2.34 or later. It writes nothing, says why and ends with exit code 30 when:
