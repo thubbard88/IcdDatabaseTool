@@ -46,13 +46,13 @@ describe('the files', () => {
   it('have the fields of one value on one line, and no place in the list', () => {
     const files = toFiles(full);
     const [monitor, chart, mode, queue] = [files[`blocks/${BLOCK.monitor}.json`], files[`blocks/${BLOCK.modes}.json`], files[`block-types/${TYPE.mode}.json`], files[`block-types/${TYPE.queue}.json`]].map((x) => x.split('\n').map((l) => l.trim()));
-    expect(monitor).toContain(`"kind": "compare", "op": ">", "value": ["50"], "type": { "base": "double", "unit": "ft" },`);
-    expect(monitor).toContain(`"from": "${PORT.altitude}", "delayed": true, "rateChange": true`);
+    expect(monitor).toContain(`"name": "too_high", "kind": "compare", "op": ">", "value": ["50"], "type": { "base": "double", "unit": "ft" }, "from": { "1": "${PORT.value}" }`);
+    expect(monitor).toContain(`"name": "value", "place": 1, "direction": "in", "type": { "base": "double", "unit": "ft" }, "from": "${PORT.altitude}", "delayed": true, "rateChange": true`);
     expect(monitor).toContain('"rateHz": 25, "startStep": 2,');
-    expect(chart).toContain(`"type": { "base": "${TYPE.mode}" }, "initial": "${TYPE.mode}-V100001"`);
-    expect(chart).toContain(`"from": "${BLOCK.modes}-S100001", "to": "${BLOCK.modes}-S100002", "condition": "duration(alarm, sec) > 2",`);
+    expect(chart).toContain(`"name": "mode", "place": 2, "direction": "out", "type": { "base": "${TYPE.mode}" }, "initial": "${TYPE.mode}-V100001"`);
+    expect(chart).toContain(`"from": "${BLOCK.modes}-S100001", "to": "${BLOCK.modes}-S100002", "condition": "duration(alarm, sec) > 2", "order": 1`);
     expect(chart).toContain(`"port": "${PORT.mode}", "value": "Mode::Standby"`);
-    expect(mode).toContain('"name": "Standby", "number": "0",');
+    expect(mode).toContain('"name": "Standby", "place": 1, "number": "0"');
     expect(queue).toContain('"header": "queue/handle.hpp", "cppName": "queue::Handle", "target": "//src/queue:handle", "initial": "queue::Handle{nullptr}"');
     expect(monitor[1]).toBe('"block": {');
     expect(files['block-places.json']).toMatch(/^\{\n {2}"ICD-BLK-100001\/ICD-BLK-100002":\n {4}\{ "x": 40, "y": 40 \},\n[\s\S]*\n {2}"~end": null\n\}\n$/);
